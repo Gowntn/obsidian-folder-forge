@@ -118,6 +118,8 @@ On import you can choose:
 
 Files can be restored to their original paths (default) or into `导入/<package>/` with the preset's template paths rewritten. Existing files follow the same-name policy. Images and other non-markdown files are included; missing references are reported on both export and import.
 
+When something is missing, a report dialog lists every path with a reason (not found, multiple matches, not in the package) and can copy the list. The export location row also has an **Open export location** button.
+
 ## Settings
 
 | Setting | Description |
@@ -361,6 +363,8 @@ zip 只存储不压缩，文件名用 UTF-8；用普通压缩工具生成的 zip
 - 「导入并读取」写完并读取这个预设
 
 文件默认按原路径恢复，也可以选择统一放到 `导入/<包名>/` 并改写预设里的模板路径。同名文件走同名策略。图片等非 md 文件会一起打包；导出和导入时都会提示缺失的引用。
+
+有缺失时会弹报告，列出每个路径和原因（找不到、有多个同名文件、包里没有），可以一键复制列表。导出位置那一行也有「打开导出位置」按钮。
 
 ### 结构预设
 

@@ -180,6 +180,7 @@ const I18N = {
       packageSkipped: (path) => "已跳过：" + path,
       packageFailed: (message) => "打包/导入失败：" + message,
       noPackages: "仓库里没有 zip 包",
+      openExportFailed: (path) => "无法自动打开导出位置，请手动打开：" + path,
     },
     package: {
       previewTitle: "导入预设包",
@@ -192,6 +193,16 @@ const I18N = {
       pickPackage: "选择 zip 包",
       badFormat: "不是有效的 Folder Forge 预设包",
       badPreset: "包里的预设名无效",
+      reportTitleExport: "打包完成",
+      reportTitleImport: "导入完成",
+      reportMissing: (count) => "缺失 " + count + " 个",
+      copy: "复制列表",
+      copied: "已复制到剪贴板",
+      copyFailed: "复制失败，请手动选择文本",
+      close: "关闭",
+      reason_notFound: "仓库里找不到",
+      reason_ambiguous: "有多个同名文件",
+      reason_notInPackage: "包里没有这个条目",
     },
     report: {
       title: "创建完成！",
@@ -373,6 +384,7 @@ const I18N = {
       importPackage: "导入包",
       exportDir: "导出包位置",
       exportDirDesc: "留空表示预设文件夹下的「导出」目录",
+      openExportDir: "打开导出位置",
       packageRestore: "导入时的文件位置",
       packageRestoreDesc: "模板和附件按原路径恢复，或统一放进「导入/包名」目录",
       restoreOriginal: "原样恢复",
@@ -509,6 +521,7 @@ const I18N = {
       packageSkipped: (path) => "Skipped: " + path,
       packageFailed: (message) => "Package failed: " + message,
       noPackages: "No zip packages in the vault",
+      openExportFailed: (path) => "Could not open the export location; open it manually: " + path,
     },
     package: {
       previewTitle: "Import preset package",
@@ -521,6 +534,16 @@ const I18N = {
       pickPackage: "Pick a zip package",
       badFormat: "Not a valid Folder Forge package",
       badPreset: "Invalid preset name in the package",
+      reportTitleExport: "Package exported",
+      reportTitleImport: "Package imported",
+      reportMissing: (count) => count + " missing",
+      copy: "Copy list",
+      copied: "Copied to clipboard",
+      copyFailed: "Copy failed; select the text manually",
+      close: "Close",
+      reason_notFound: "Not found in the vault",
+      reason_ambiguous: "Multiple matching files",
+      reason_notInPackage: "Not included in the package",
     },
     report: {
       title: "Done!",
@@ -701,6 +724,7 @@ const I18N = {
       importPackage: "Import package",
       exportDir: "Package export location",
       exportDirDesc: "Empty means the 导出 folder inside the preset folder",
+      openExportDir: "Open export location",
       packageRestore: "Import file location",
       packageRestoreDesc: "Restore templates and attachments to their original paths, or put them under 导入/<package>",
       restoreOriginal: "Original paths",
@@ -2380,9 +2404,10 @@ class ImportPreviewModal extends Modal {
 
     if (summary.missing.length) {
       contentEl.createEl("p", {
-        text: t("package.previewMissing", summary.missing.length, summary.missing[0]),
+        text: t("package.reportMissing", summary.missing.length),
         cls: "folder-forge-hint",
       });
+      renderMissingList(contentEl, summary.missing);
     }
     if (summary.conflicts.length) {
       contentEl.createEl("p", {
@@ -2437,6 +2462,81 @@ class ZipSuggestModal extends FuzzySuggestModal {
 
   onChooseItem(file) {
     this.onChoose(file);
+  }
+}
+
+function missingReasonLabel(reason) {
+  const key = "package.reason_" + (reason || "notFound");
+  return t(key);
+}
+
+function renderMissingList(parent, missing) {
+  const list = parent.createDiv({ cls: "folder-forge-conflict-list" });
+
+  for (const item of missing) {
+    const row = list.createDiv({ cls: "folder-forge-conflict-item" });
+    const path = typeof item === "string" ? item : item.path;
+    const reason = typeof item === "string" ? "notFound" : item.reason || "notFound";
+    row.createEl("span", { text: path });
+    row.createEl("span", {
+      text: "  " + missingReasonLabel(reason),
+      cls: "folder-forge-hint",
+    });
+  }
+
+  return list;
+}
+
+class PackageReportModal extends Modal {
+  constructor(app, report) {
+    super(app);
+    this.report = report;
+  }
+
+  onOpen() {
+    const { contentEl } = this;
+    const report = this.report;
+
+    contentEl.createEl("h2", { text: report.title });
+    contentEl.createEl("p", { text: report.path });
+    contentEl.createEl("p", {
+      text: t("package.previewCounts", report.templates, report.attachments),
+      cls: "folder-forge-hint",
+    });
+
+    if (report.missing.length) {
+      contentEl.createEl("p", {
+        text: t("package.reportMissing", report.missing.length),
+        cls: "folder-forge-hint",
+      });
+      renderMissingList(contentEl, report.missing);
+    }
+
+    const row = contentEl.createDiv({ cls: "folder-forge-modal-buttons" });
+
+    const copy = row.createEl("button", { text: t("package.copy") });
+    copy.addEventListener("click", async () => {
+      const text = report.missing
+        .map((item) => {
+          const path = typeof item === "string" ? item : item.path;
+          const reason = typeof item === "string" ? "notFound" : item.reason || "notFound";
+          return path + "  (" + missingReasonLabel(reason) + ")";
+        })
+        .join("\n");
+      try {
+        await navigator.clipboard.writeText(text);
+        new Notice(t("package.copied"));
+      } catch (error) {
+        new Notice(t("package.copyFailed"));
+      }
+    });
+
+    const close = row.createEl("button", { text: t("package.close") });
+    close.addEventListener("click", () => this.close());
+  }
+
+  onClose() {
+    this.contentEl.empty();
   }
 }
 
@@ -3094,12 +3194,51 @@ class FolderForgePlugin extends Plugin {
     return base || joinPath(this.presetFolderPath(), "导出");
   }
 
-  resolvePackageFile(target) {
+  async openExportDir() {
+    const dir = this.packageExportDir();
+
+    try {
+      await this.ensureFolder(dir);
+    } catch (error) {
+      // 目录可能已存在，忽略
+    }
+
+    try {
+      const electron = require("electron");
+      const adapter = this.app.vault.adapter;
+      if (
+        electron &&
+        electron.shell &&
+        typeof electron.shell.openPath === "function" &&
+        adapter &&
+        typeof adapter.getBasePath === "function"
+      ) {
+        const path = require("path").join(adapter.getBasePath(), dir);
+        const error = await electron.shell.openPath(path);
+        if (!error) return;
+      }
+    } catch (error) {
+      // 移动端或没有 electron
+    }
+
+    if (typeof this.app.openWithDefaultApp === "function") {
+      try {
+        await this.app.openWithDefaultApp(dir);
+        return;
+      } catch (error) {
+        // 忽略
+      }
+    }
+
+    new Notice(t("notice.openExportFailed", dir));
+  }
+
+  findPackageFile(target) {
     const text = normalizeVaultPath(target || "");
-    if (!text) return null;
+    if (!text) return { reason: "notFound" };
 
     const exact = this.app.vault.getAbstractFileByPath(text);
-    if (exact instanceof TFile) return exact;
+    if (exact instanceof TFile) return { file: exact };
 
     const lower = text.toLowerCase();
     const name = lower.split("/").pop();
@@ -3109,7 +3248,14 @@ class FolderForgePlugin extends Plugin {
         (file) => file.path.toLowerCase() === lower || file.name.toLowerCase() === name
       );
 
-    return candidates.length === 1 ? candidates[0] : null;
+    if (candidates.length === 1) return { file: candidates[0] };
+    if (candidates.length > 1) return { reason: "ambiguous" };
+    return { reason: "notFound" };
+  }
+
+  resolvePackageFile(target) {
+    const result = this.findPackageFile(target);
+    return result.file || null;
   }
 
   async exportPresetPackage() {
@@ -3135,11 +3281,15 @@ class FolderForgePlugin extends Plugin {
       for (const value of Object.values(config.templates || {})) templatePaths.add(value);
 
       const missing = [];
+      const addMissing = (path, type, reason) => {
+        missing.push({ path, type, reason: reason || "notFound" });
+      };
+
       const templates = [];
       for (const templatePath of templatePaths) {
-        const file = this.resolvePackageFile(templatePath);
-        if (file instanceof TFile) templates.push(file);
-        else missing.push(templatePath);
+        const result = this.findPackageFile(templatePath);
+        if (result.file) templates.push(result.file);
+        else addMissing(templatePath, "template", result.reason);
       }
 
       const attachments = new Map();
@@ -3147,15 +3297,23 @@ class FolderForgePlugin extends Plugin {
         const text = await this.app.vault.cachedRead(file);
         const { wiki, markdown } = collectEmbedTargets(text);
         for (const target of [...wiki, ...markdown]) {
-          const resolved = this.resolvePackageFile(target);
-          if (!(resolved instanceof TFile)) {
-            missing.push(target);
+          const result = this.findPackageFile(target);
+          if (!result.file) {
+            addMissing(target, "attachment", result.reason);
             continue;
           }
-          if (resolved.extension === "md") continue;
-          attachments.set(resolved.path, resolved);
+          if (result.file.extension === "md") continue;
+          attachments.set(result.file.path, result.file);
         }
       }
+
+      const seenMissing = new Set();
+      const missingUnique = missing.filter((item) => {
+        const key = item.path + "|" + item.type;
+        if (seenMissing.has(key)) return false;
+        seenMissing.add(key);
+        return true;
+      });
 
       const baseName = (presetFile.basename || path.split("/").pop()).replace(/\.md$/i, "");
       const manifest = {
@@ -3165,7 +3323,7 @@ class FolderForgePlugin extends Plugin {
         preset: { name: baseName, originalPath: presetFile.path },
         templates: templates.map((file) => file.path),
         attachments: [...attachments.keys()],
-        missing: [...new Set(missing)],
+        missing: missingUnique,
       };
 
       const entries = [
@@ -3213,16 +3371,26 @@ class FolderForgePlugin extends Plugin {
         await this.app.vault.createBinary(target, zip.buffer);
       }
 
-      new Notice(
-        t(
-          "notice.packageExported",
-          target,
-          templates.length,
-          attachments.size,
-          missing.length
-        ),
-        8000
-      );
+      if (missingUnique.length) {
+        new PackageReportModal(this.app, {
+          title: t("package.reportTitleExport"),
+          path: target,
+          templates: templates.length,
+          attachments: attachments.size,
+          missing: missingUnique,
+        }).open();
+      } else {
+        new Notice(
+          t(
+            "notice.packageExported",
+            target,
+            templates.length,
+            attachments.size,
+            0
+          ),
+          8000
+        );
+      }
     } catch (error) {
       console.error("[folder-forge]", error);
       new Notice(t("notice.packageFailed", error && error.message ? error.message : String(error)));
@@ -3290,7 +3458,17 @@ class FolderForgePlugin extends Plugin {
         if (original) attachmentTargets.set(original, targetFor(original));
       }
 
-      const missing = Array.isArray(manifest.missing) ? manifest.missing.slice() : [];
+      const missing = (Array.isArray(manifest.missing) ? manifest.missing : []).map(
+        (item) =>
+          typeof item === "string"
+            ? { path: item, type: "template", reason: "notFound" }
+            : {
+                path: item.path,
+                type: item.type || "template",
+                reason: item.reason || "notFound",
+              }
+      );
+      const lateMissing = [];
       const conflicts = [];
       const allTargets = [
         presetTarget,
@@ -3355,7 +3533,7 @@ class FolderForgePlugin extends Plugin {
       for (const [original, target] of templateTargets) {
         const entry = map.get("templates/" + original);
         if (!entry) {
-          missing.push(original);
+          lateMissing.push({ path: original, type: "template", reason: "notInPackage" });
           continue;
         }
         let text = decodeText(entry.data);
@@ -3370,7 +3548,7 @@ class FolderForgePlugin extends Plugin {
       for (const [original, target] of attachmentTargets) {
         const entry = map.get("attachments/" + original);
         if (!entry) {
-          missing.push(original);
+          lateMissing.push({ path: original, type: "attachment", reason: "notInPackage" });
           continue;
         }
         const ok = await this.writePackageBinary(target, entry.data, overwrite);
@@ -3382,10 +3560,22 @@ class FolderForgePlugin extends Plugin {
       if (presetWritten) written += 1;
       else skipped += 1;
 
-      new Notice(
-        t("notice.packageImported", written, skipped, missing.length),
-        8000
-      );
+      const allMissing = [...missing, ...lateMissing];
+
+      if (lateMissing.length) {
+        new PackageReportModal(this.app, {
+          title: t("package.reportTitleImport"),
+          path: zipFile.path,
+          templates: templatePaths.length,
+          attachments: attachmentPaths.length,
+          missing: allMissing,
+        }).open();
+      } else {
+        new Notice(
+          t("notice.packageImported", written, skipped, allMissing.length),
+          8000
+        );
+      }
 
       if (choice === "import-load" && presetWritten) {
         await this.loadPreset(presetTarget);
@@ -4022,9 +4212,7 @@ class FolderForgeSettingTab extends PluginSettingTab {
       cls: "folder-forge-hint",
     });
 
-    const packageGroup = containerEl.createDiv({ cls: "folder-forge-group setting-item" });
-
-    const packageHeader = new Setting(packageGroup)
+    const packageSetting = new Setting(containerEl)
       .setName(t("settings.packageSection"))
       .addButton((button) => {
         button.setButtonText(t("settings.package")).onClick(() =>
@@ -4036,10 +4224,14 @@ class FolderForgeSettingTab extends PluginSettingTab {
           this.plugin.pickPackage()
         );
       });
-    alignSettingRow(packageHeader.settingEl);
+
+    packageSetting.settingEl.addClass("folder-forge-wrap-setting");
+    const packageInfo = packageSetting.settingEl.createDiv({
+      cls: "folder-forge-full-width folder-forge-pkg",
+    });
 
     let exportDirInput = null;
-    const exportDirSetting = new Setting(packageGroup)
+    new Setting(packageInfo)
       .setName(t("settings.exportDir"))
       .setDesc(t("settings.exportDirDesc"))
       .addText((text) => {
@@ -4061,12 +4253,16 @@ class FolderForgeSettingTab extends PluginSettingTab {
             if (exportDirInput) exportDirInput.setValue(path);
           }).open();
         });
+      })
+      .addButton((button) => {
+        button.setButtonText(t("settings.openExportDir")).onClick(() =>
+          this.plugin.openExportDir()
+        );
       });
-    alignSettingRow(exportDirSetting.settingEl);
 
-    packageGroup.createEl("hr", { cls: "folder-forge-divider" });
+    packageInfo.createEl("hr", { cls: "folder-forge-divider" });
 
-    const restoreSetting = new Setting(packageGroup)
+    new Setting(packageInfo)
       .setName(t("settings.packageRestore"))
       .setDesc(t("settings.packageRestoreDesc"))
       .addDropdown((dropdown) => {
@@ -4079,7 +4275,6 @@ class FolderForgeSettingTab extends PluginSettingTab {
             await this.plugin.saveSettings();
           });
       });
-    alignSettingRow(restoreSetting.settingEl);
 
     /* 创建内容 */
     new Setting(containerEl).setName(t("settings.create")).setHeading();
@@ -4147,8 +4342,8 @@ class FolderForgeSettingTab extends PluginSettingTab {
     );
 
     if (settings.contentMode === "text") {
-      contentRows.push((parent) =>
-        new Setting(parent)
+      contentRows.push((parent) => {
+        const textSetting = new Setting(parent)
           .setName(t("settings.textContent"))
           .setDesc(t("settings.textContentDesc"))
           .addTextArea((textArea) => {
@@ -4160,8 +4355,9 @@ class FolderForgeSettingTab extends PluginSettingTab {
                 await this.plugin.saveSettings();
               });
             textArea.inputEl.addClass("folder-forge-textarea-small");
-          })
-      );
+          });
+        textSetting.settingEl.addClass("folder-forge-structure-setting");
+      });
     }
 
     if (settings.contentMode === "template") {
@@ -4304,8 +4500,8 @@ class FolderForgeSettingTab extends PluginSettingTab {
       );
 
       if (settings.indexContentMode === "text") {
-        indexRows.push((parent) =>
-          new Setting(parent)
+        indexRows.push((parent) => {
+          const indexTextSetting = new Setting(parent)
             .setName(t("settings.indexText"))
             .setDesc(t("settings.indexTextDesc"))
             .addTextArea((textArea) => {
@@ -4317,8 +4513,9 @@ class FolderForgeSettingTab extends PluginSettingTab {
                   await this.plugin.saveSettings();
                 });
               textArea.inputEl.addClass("folder-forge-textarea-small");
-            })
-        );
+            });
+          indexTextSetting.settingEl.addClass("folder-forge-structure-setting");
+        });
       }
 
       if (settings.indexContentMode === "template") {
@@ -4384,12 +4581,17 @@ class FolderForgeSettingTab extends PluginSettingTab {
       const time = formatTimeValue(now, settings);
       const datetime = settings.includeTime ? date + " " + time : date;
       return (
-        "{{date}} = " + date + "    {{time}} = " + time + "    {{datetime}} = " + datetime
+        "{{date}} = " + date + "   ·   {{time}} = " + time + "   ·   {{datetime}} = " + datetime
       );
     };
     let refreshSample = () => {};
 
     const datetimeRows = [];
+    let sampleSetting = null;
+
+    datetimeRows.push((parent) => {
+      sampleSetting = new Setting(parent).setName(t("settings.sample")).setDesc(sampleText());
+    });
 
     datetimeRows.push((parent) =>
       new Setting(parent)
@@ -4489,11 +4691,6 @@ class FolderForgeSettingTab extends PluginSettingTab {
         })
       );
     }
-
-    let sampleSetting = null;
-    datetimeRows.push((parent) => {
-      sampleSetting = new Setting(parent).setName(t("settings.sample")).setDesc(sampleText());
-    });
 
     const datetimeGroup = containerEl.createDiv({ cls: "folder-forge-group setting-item" });
     renderSettingRows(datetimeGroup, datetimeRows);

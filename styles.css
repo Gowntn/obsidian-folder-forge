@@ -202,6 +202,35 @@
   white-space: nowrap;
 }
 
+.folder-forge-pkg .setting-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+  padding: var(--size-4-2) 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.folder-forge-pkg .setting-item-info {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.folder-forge-pkg .setting-item-control {
+  flex: 0 1 auto;
+  margin-left: auto;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  row-gap: var(--size-4-2);
+}
+
+.folder-forge-pkg .folder-forge-divider {
+  margin: var(--size-4-2) 0;
+}
+
 .folder-forge-group {
   margin: var(--size-4-2) 0;
 }
