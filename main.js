@@ -28,6 +28,12 @@ const DEFAULT_SETTINGS = {
   basePath: "",
   createType: "auto",
   showRibbon: true,
+  showSingleRibbon: true,
+  singleIndexEnabled: true,
+  indexConflict: "ask",
+  singleSort: "tree",
+  exportDir: "",
+  packageRestore: "original",
   treeStructure: "",
   autoStructure: "",
   folderNames: "",
@@ -75,9 +81,11 @@ let LANG = "zh";
 const I18N = {
   zh: {
     ribbon: "目录生成器：批量生成文件夹与笔记",
+    ribbonSingle: "目录生成器：从目录树新建单篇笔记",
     command: {
       main: "批量生成文件夹与笔记",
       preset: "从预设生成",
+      one: "从目录树新建单篇笔记",
     },
     mode: {
       auto: {
@@ -154,6 +162,36 @@ const I18N = {
       noPresets: (folder) => "预设文件夹里没有 md 文件：" + folder,
       presetSaveFailed: (message) => "保存预设失败：" + message,
       runFailed: (message) => "生成失败：" + message,
+      singleEmpty: (mode) => "当前「" + mode + "」里没有可新建的笔记",
+      singleMissing: "这篇笔记已不在当前目录树里，请刷新后重试",
+      singleCreated: (path) => "已创建：" + path,
+      packageExported: (path, templates, attachments, missing) =>
+        "已导出：" +
+        path +
+        "（模板 " +
+        templates +
+        "，附件 " +
+        attachments +
+        "，缺失 " +
+        missing +
+        "）",
+      packageImported: (written, skipped, missing) =>
+        "导入完成：写入 " + written + "，跳过 " + skipped + "，缺失 " + missing,
+      packageSkipped: (path) => "已跳过：" + path,
+      packageFailed: (message) => "打包/导入失败：" + message,
+      noPackages: "仓库里没有 zip 包",
+    },
+    package: {
+      previewTitle: "导入预设包",
+      previewCounts: (templates, attachments) =>
+        "模板 " + templates + " 个，附件 " + attachments + " 个",
+      previewMissing: (count, first) => "缺失 " + count + " 个，例如：" + first,
+      previewConflicts: (count) => "有 " + count + " 个文件已存在，将按同名策略处理",
+      importOnly: "仅导入",
+      importAndUse: "导入并读取",
+      pickPackage: "选择 zip 包",
+      badFormat: "不是有效的 Folder Forge 预设包",
+      badPreset: "包里的预设名无效",
     },
     report: {
       title: "创建完成！",
@@ -185,12 +223,29 @@ const I18N = {
       overwriteTitle: "文件已存在",
       overwriteMessage: (path) => "「" + path + "」已存在，要覆盖吗？",
       confirm: "确定",
+      existingTitle: "笔记已存在",
+      existingDesc: (path) => "「" + path + "」已经存在，要打开还是覆盖？",
+      openNote: "打开",
+      overwriteNote: "覆盖",
       folderTemplatesTitle: "按文件夹指定模板",
       folderTemplatesDesc: "文件夹留空表示默认模板；匹配时按最长前缀",
       addRule: "添加一行",
       folderPlaceholder: "文件夹路径（留空 = 默认）",
       templatePathPlaceholder: "模板文件路径",
       deleteRule: "删除",
+    },
+    single: {
+      title: "从目录树新建单篇笔记",
+      desc: "选择一篇笔记，只创建它和它路径上缺的文件夹",
+      searchPlaceholder: "搜索路径",
+      sortTree: "目录树顺序",
+      sortAlpha: "首字母",
+      sortAlphaDesc: "首字母倒序",
+      createNext: "建下一篇",
+      close: "关闭",
+      empty: "没有匹配的笔记",
+      exists: "已存在",
+      allDone: "所有笔记都已存在",
     },
     labels: {
       template: "模板文件",
@@ -217,13 +272,16 @@ const I18N = {
     },
     settings: {
       location: "生成位置",
-      create: "创建内容",
-      fileContent: "新建文件内容",
-      conflictSection: "同名与目录",
+      create: "目录结构",
+      fileContent: "笔记内容",
+      conflictSection: "冲突处理",
       index: "文件夹索引",
       indexContent: "索引文件内容",
       datetime: "日期与时间",
-      actions: "操作",
+      actions: "运行",
+      singleSection: "单篇新建",
+      packageSection: "预设包",
+      exportDirPlaceholder: "留空 = 预设文件夹/导出",
       basePath: "目标目录",
       basePathDesc: "相对仓库根目录，留空表示仓库根目录。例如：日记/2026",
       basePathPlaceholder: "留空 = 仓库根目录",
@@ -304,6 +362,21 @@ const I18N = {
       sample: "当前格式示例",
       showRibbon: "显示侧边栏按钮",
       showRibbonDesc: "关闭后左侧边栏不再显示「目录生成器：批量生成文件夹与笔记」按钮",
+      showSingleRibbon: "显示「单篇新建」侧边栏按钮",
+      showSingleRibbonDesc: "关闭后左侧边栏不再显示单篇新建按钮；命令面板里的命令仍然可用",
+      singleIndex: "新建文件夹时补索引",
+      singleIndexDesc: "只给这次新建的文件夹补索引；范围按当前目录树判断",
+      indexConflict: "索引文件已存在时",
+      indexConflictDesc: "单篇新建补索引时，如果索引文件已经存在",
+      openPreset: "打开预设",
+      package: "打包",
+      importPackage: "导入包",
+      exportDir: "导出包位置",
+      exportDirDesc: "留空表示预设文件夹下的「导出」目录",
+      packageRestore: "导入时的文件位置",
+      packageRestoreDesc: "模板和附件按原路径恢复，或统一放进「导入/包名」目录",
+      restoreOriginal: "原样恢复",
+      restoreFolder: "统一放到导入目录",
       runNow: "立即生成",
       runNowDesc: "按照上面的设置批量创建文件夹和笔记",
       runButton: "立即创建",
@@ -337,9 +410,11 @@ const I18N = {
   },
   en: {
     ribbon: "Folder Forge: create folders and notes",
+    ribbonSingle: "Folder Forge: create one note from the tree",
     command: {
       main: "Create folders and notes",
       preset: "Create from a preset",
+      one: "Create one note from the tree",
     },
     mode: {
       auto: {
@@ -424,6 +499,28 @@ const I18N = {
       noPresets: (folder) => "No markdown files in the preset folder: " + folder,
       presetSaveFailed: (message) => "Failed to save preset: " + message,
       runFailed: (message) => "Failed: " + message,
+      singleEmpty: (mode) => "No notes to create in the current " + mode + " input",
+      singleMissing: "That note is no longer in the current tree; please refresh",
+      singleCreated: (path) => "Created: " + path,
+      packageExported: (path, templates, attachments, missing) =>
+        "Exported: " + path + " (" + templates + " templates, " + attachments + " attachments, " + missing + " missing)",
+      packageImported: (written, skipped, missing) =>
+        "Import done: " + written + " written, " + skipped + " skipped, " + missing + " missing",
+      packageSkipped: (path) => "Skipped: " + path,
+      packageFailed: (message) => "Package failed: " + message,
+      noPackages: "No zip packages in the vault",
+    },
+    package: {
+      previewTitle: "Import preset package",
+      previewCounts: (templates, attachments) =>
+        templates + " templates, " + attachments + " attachments",
+      previewMissing: (count, first) => count + " missing, e.g. " + first,
+      previewConflicts: (count) => count + " files already exist; the conflict policy applies",
+      importOnly: "Import only",
+      importAndUse: "Import and load",
+      pickPackage: "Pick a zip package",
+      badFormat: "Not a valid Folder Forge package",
+      badPreset: "Invalid preset name in the package",
     },
     report: {
       title: "Done!",
@@ -455,12 +552,29 @@ const I18N = {
       overwriteTitle: "File already exists",
       overwriteMessage: (path) => "「" + path + "」 already exists. Overwrite it?",
       confirm: "Confirm",
+      existingTitle: "Note already exists",
+      existingDesc: (path) => "「" + path + "」 already exists. Open it or overwrite it?",
+      openNote: "Open",
+      overwriteNote: "Overwrite",
       folderTemplatesTitle: "Templates by folder",
       folderTemplatesDesc: "Leave the folder empty for the default template; the longest prefix wins",
       addRule: "Add row",
       folderPlaceholder: "Folder path (empty = default)",
       templatePathPlaceholder: "Template file path",
       deleteRule: "Delete",
+    },
+    single: {
+      title: "Create one note from the tree",
+      desc: "Pick a note; only it and any missing folders on its path are created",
+      searchPlaceholder: "Search paths",
+      sortTree: "Tree order",
+      sortAlpha: "A to Z",
+      sortAlphaDesc: "Z to A",
+      createNext: "Create next",
+      close: "Close",
+      empty: "No matching notes",
+      exists: "Exists",
+      allDone: "All notes already exist",
     },
     labels: {
       template: "template file",
@@ -487,13 +601,16 @@ const I18N = {
     },
     settings: {
       location: "Location",
-      create: "Content",
-      fileContent: "New note content",
-      conflictSection: "Conflicts & folders",
+      create: "Directory structure",
+      fileContent: "Note content",
+      conflictSection: "Conflict handling",
       index: "Folder index",
       indexContent: "Index content",
       datetime: "Date & time",
-      actions: "Actions",
+      actions: "Run",
+      singleSection: "Single note",
+      packageSection: "Preset packages",
+      exportDirPlaceholder: "Empty = preset folder / 导出",
       basePath: "Target folder",
       basePathDesc: "Vault-relative path; leave empty for the vault root. Example: Journal/2026",
       basePathPlaceholder: "Empty = vault root",
@@ -573,6 +690,21 @@ const I18N = {
       sample: "Current format",
       showRibbon: "Show ribbon button",
       showRibbonDesc: "Hide the「Folder Forge: create folders and notes」button in the sidebar",
+      showSingleRibbon: "Show the single-note ribbon button",
+      showSingleRibbonDesc: "Hide the single-note button in the sidebar; the command still works",
+      singleIndex: "Create index notes for new folders",
+      singleIndexDesc: "Only folders created by this action get an index; scope follows the current tree",
+      indexConflict: "When the index file already exists",
+      indexConflictDesc: "Applies when creating index notes for newly created folders",
+      openPreset: "Open preset",
+      package: "Package",
+      importPackage: "Import package",
+      exportDir: "Package export location",
+      exportDirDesc: "Empty means the 导出 folder inside the preset folder",
+      packageRestore: "Import file location",
+      packageRestoreDesc: "Restore templates and attachments to their original paths, or put them under 导入/<package>",
+      restoreOriginal: "Original paths",
+      restoreFolder: "Import folder",
       runNow: "Generate now",
       runNowDesc: "Create folders and notes using the settings above",
       runButton: "Create now",
@@ -1429,6 +1561,264 @@ function indexScopeMatches(node, settings) {
   return true;
 }
 
+function collectTreeNotes(root) {  const notes = [];
+
+  function walk(node, parentPath, folders) {
+    for (const child of node.children.values()) {
+      if (child.skip) continue;
+      const path = joinPath(parentPath, child.name);
+
+      if (child.kind === "folder") {
+        walk(child, path, folders.concat({ node: child, path }));
+      } else {
+        notes.push({ node: child, path, parentPath, folders });
+      }
+    }
+  }
+
+  walk(root, "", []);
+  return notes;
+}
+
+function alignSettingRow(row) {
+  if (!row || !row.classList || !row.classList.contains("setting-item")) return;
+
+  row.style.display = "flex";
+  row.style.alignItems = "center";
+  row.style.justifyContent = "space-between";
+  row.style.width = "100%";
+  row.style.boxSizing = "border-box";
+
+  const info = row.querySelector(".setting-item-info");
+  if (info) {
+    info.style.flex = "1 1 auto";
+    info.style.minWidth = "0";
+  }
+
+  const control = row.querySelector(".setting-item-control");
+  if (control) {
+    control.style.marginLeft = "auto";
+    control.style.flex = "0 1 auto";
+    control.style.minWidth = "0";
+    control.style.justifyContent = "flex-end";
+    control.style.flexWrap = "wrap";
+  }
+
+  if (row.classList.contains("folder-forge-structure-setting")) {
+    const narrow = typeof window !== "undefined" && window.innerWidth <= 640;
+
+    row.style.flexDirection = narrow ? "column" : "row";
+    row.style.alignItems = narrow ? "stretch" : "flex-start";
+    row.style.flexWrap = "nowrap";
+
+    if (info) info.style.flex = narrow ? "1 1 auto" : "0 0 32%";
+    if (control) {
+      control.style.flex = narrow ? "1 1 auto" : "1 1 68%";
+      control.style.width = narrow ? "100%" : "68%";
+      control.style.maxWidth = "none";
+      control.style.marginLeft = "0";
+      control.style.justifyContent = "stretch";
+    }
+
+    const textarea = row.querySelector("textarea");
+    if (textarea) {
+      textarea.style.width = "100%";
+      textarea.style.maxWidth = "none";
+    }
+  }
+}
+
+function renderSettingRows(parent, builders) {
+  builders.forEach((build, index) => {
+    if (index > 0) parent.createEl("hr", { cls: "folder-forge-divider" });
+    build(parent);
+    if (parent.lastElementChild) alignSettingRow(parent.lastElementChild);
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* ZIP（只存储，不压缩）                                                */
+/* ------------------------------------------------------------------ */
+
+const CRC_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let i = 0; i < 256; i += 1) {
+    let value = i;
+    for (let bit = 0; bit < 8; bit += 1) {
+      value = value & 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1;
+    }
+    table[i] = value >>> 0;
+  }
+  return table;
+})();
+
+function crc32(bytes) {
+  let crc = 0xffffffff;
+  for (let i = 0; i < bytes.length; i += 1) {
+    crc = CRC_TABLE[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function dosDateTime(date) {
+  const time =
+    (date.getHours() << 11) | (date.getMinutes() << 5) | Math.floor(date.getSeconds() / 2);
+  const day =
+    ((date.getFullYear() - 1980) << 9) | ((date.getMonth() + 1) << 5) | date.getDate();
+  return { time, date: day };
+}
+
+function zipStore(files) {
+  const encoder = new TextEncoder();
+  const now = dosDateTime(new Date());
+  const chunks = [];
+  const central = [];
+  let offset = 0;
+
+  for (const file of files) {
+    const nameBytes = encoder.encode(file.name);
+    const data = file.data instanceof Uint8Array ? file.data : new Uint8Array(file.data);
+    const crc = crc32(data);
+
+    const local = new Uint8Array(30 + nameBytes.length);
+    const lv = new DataView(local.buffer);
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint16(6, 0x0800, true);
+    lv.setUint16(8, 0, true);
+    lv.setUint16(10, now.time, true);
+    lv.setUint16(12, now.date, true);
+    lv.setUint32(14, crc, true);
+    lv.setUint32(18, data.length, true);
+    lv.setUint32(22, data.length, true);
+    lv.setUint16(26, nameBytes.length, true);
+    lv.setUint16(28, 0, true);
+    local.set(nameBytes, 30);
+    chunks.push(local, data);
+
+    const entry = new Uint8Array(46 + nameBytes.length);
+    const cv = new DataView(entry.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0x0800, true);
+    cv.setUint16(10, 0, true);
+    cv.setUint16(12, now.time, true);
+    cv.setUint16(14, now.date, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, data.length, true);
+    cv.setUint32(24, data.length, true);
+    cv.setUint16(28, nameBytes.length, true);
+    cv.setUint32(42, offset, true);
+    entry.set(nameBytes, 46);
+    central.push(entry);
+
+    offset += local.length + data.length;
+  }
+
+  const centralSize = central.reduce((sum, item) => sum + item.length, 0);
+  const end = new Uint8Array(22);
+  const ev = new DataView(end.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(8, files.length, true);
+  ev.setUint16(10, files.length, true);
+  ev.setUint32(12, centralSize, true);
+  ev.setUint32(16, offset, true);
+
+  const out = new Uint8Array(offset + centralSize + 22);
+  let pos = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, pos);
+    pos += chunk.length;
+  }
+  for (const chunk of central) {
+    out.set(chunk, pos);
+    pos += chunk.length;
+  }
+  out.set(end, pos);
+  return out;
+}
+
+function zipRead(bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let eocd = -1;
+
+  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i -= 1) {
+    if (view.getUint32(i, true) === 0x06054b50) {
+      eocd = i;
+      break;
+    }
+  }
+  if (eocd === -1) throw new Error("not a zip file");
+
+  const count = view.getUint16(eocd + 10, true);
+  const cdOffset = view.getUint32(eocd + 16, true);
+  const decoder = new TextDecoder("utf-8");
+  const files = [];
+  let pos = cdOffset;
+
+  for (let i = 0; i < count; i += 1) {
+    if (view.getUint32(pos, true) !== 0x02014b50) throw new Error("bad central directory");
+    const method = view.getUint16(pos + 10, true);
+    if (method !== 0) throw new Error("compressed entry");
+    const size = view.getUint32(pos + 24, true);
+    const nameLength = view.getUint16(pos + 28, true);
+    const extraLength = view.getUint16(pos + 30, true);
+    const commentLength = view.getUint16(pos + 32, true);
+    const localOffset = view.getUint32(pos + 42, true);
+    const name = decoder.decode(bytes.subarray(pos + 46, pos + 46 + nameLength));
+
+    const localNameLength = view.getUint16(localOffset + 26, true);
+    const localExtraLength = view.getUint16(localOffset + 28, true);
+    const dataStart = localOffset + 30 + localNameLength + localExtraLength;
+    files.push({ name, data: bytes.subarray(dataStart, dataStart + size) });
+
+    pos += 46 + nameLength + extraLength + commentLength;
+  }
+
+  return files;
+}
+
+function decodeText(data) {
+  return new TextDecoder("utf-8").decode(data);
+}
+
+function encodeText(text) {
+  return new TextEncoder().encode(String(text == null ? "" : text));
+}
+
+function collectEmbedTargets(text) {
+  const wiki = new Set();
+  const markdown = new Set();
+  const source = String(text || "");
+
+  const wikiRe = /!\[\[([^\]\n]+)\]\]/g;
+  let match;
+  while ((match = wikiRe.exec(source))) {
+    const target = match[1].split("|")[0].split("#")[0].trim();
+    if (target) wiki.add(target);
+  }
+
+  const mdRe = /!\[[^\]]*\]\(([^)\n]+)\)/g;
+  while ((match = mdRe.exec(source))) {
+    const target = match[1].trim().replace(/^<|>$/g, "");
+    if (/^(https?:|data:)/i.test(target)) continue;
+    markdown.add(target);
+  }
+
+  return { wiki: [...wiki], markdown: [...markdown] };
+}
+
+function rewriteWikiTargets(text, map) {
+  return String(text || "").replace(/!\[\[([^\]\n]+)\]\]/g, (full, inner) => {
+    const parts = inner.split("|");
+    const target = parts[0].split("#")[0].trim();
+    const replacement = map[target] || map[target.replace(/^\.\//, "")];
+    if (!replacement) return full;
+    return "![[" + replacement + (parts.length > 1 ? "|" + parts.slice(1).join("|") : "") + "]]";
+  });
+}
+
 /* ------------------------------------------------------------------ */
 /* 对话框                                                               */
 /* ------------------------------------------------------------------ */
@@ -1806,6 +2196,250 @@ class FolderTemplatesModal extends Modal {
 /* 插件主体                                                             */
 /* ------------------------------------------------------------------ */
 
+class ExistingNoteModal extends Modal {
+  constructor(app, path, resolve) {
+    super(app);
+    this.path = path;
+    this.resolve = resolve;
+    this.done = false;
+  }
+
+  onOpen() {
+    const { contentEl } = this;
+    contentEl.createEl("h2", { text: t("dialog.existingTitle") });
+    contentEl.createEl("p", { text: t("dialog.existingDesc", this.path) });
+
+    const row = contentEl.createDiv({ cls: "folder-forge-modal-buttons" });
+
+    const cancel = row.createEl("button", { text: t("dialog.cancel") });
+    cancel.addEventListener("click", () => this.finish(null));
+
+    const open = row.createEl("button", { text: t("dialog.openNote") });
+    open.addEventListener("click", () => this.finish("open"));
+
+    const overwrite = row.createEl("button", { text: t("dialog.overwriteNote") });
+    overwrite.addClass("mod-warning");
+    overwrite.addEventListener("click", () => this.finish("overwrite"));
+  }
+
+  finish(value) {
+    if (this.done) return;
+    this.done = true;
+    this.resolve(value);
+    this.close();
+  }
+
+  onClose() {
+    this.contentEl.empty();
+    if (!this.done) {
+      this.done = true;
+      this.resolve(null);
+    }
+  }
+}
+
+class SingleNoteModal extends Modal {
+  constructor(app, plugin) {
+    super(app);
+    this.plugin = plugin;
+    this.query = "";
+    this.sort = plugin.settings.singleSort || "tree";
+    this.notes = [];
+    this.listEl = null;
+    this.searchEl = null;
+  }
+
+  onOpen() {
+    const { contentEl } = this;
+    contentEl.createEl("h2", { text: t("single.title") });
+    contentEl.createEl("p", { text: t("single.desc"), cls: "folder-forge-hint" });
+
+    const toolbar = contentEl.createDiv({ cls: "folder-forge-single-toolbar" });
+
+    this.searchEl = toolbar.createEl("input", {
+      type: "text",
+      cls: "folder-forge-single-search",
+    });
+    this.searchEl.placeholder = t("single.searchPlaceholder");
+    this.searchEl.addEventListener("input", () => {
+      this.query = this.searchEl.value;
+      this.renderList();
+    });
+
+    const sort = toolbar.createEl("select", { cls: "dropdown" });
+    for (const [value, label] of [
+      ["tree", t("single.sortTree")],
+      ["alpha", t("single.sortAlpha")],
+      ["alpha-desc", t("single.sortAlphaDesc")],
+    ]) {
+      const option = sort.createEl("option", { text: label });
+      option.value = value;
+    }
+    sort.value = this.sort;
+    sort.addEventListener("change", async () => {
+      this.sort = sort.value;
+      this.plugin.settings.singleSort = this.sort;
+      await this.plugin.saveSettings();
+      this.renderList();
+    });
+
+    this.listEl = contentEl.createDiv({ cls: "folder-forge-single-list" });
+
+    const actions = contentEl.createDiv({ cls: "folder-forge-modal-buttons" });
+    const next = actions.createEl("button", { text: t("single.createNext") });
+    next.addClass("mod-cta");
+    next.addEventListener("click", () => this.createNext());
+
+    const close = actions.createEl("button", { text: t("single.close") });
+    close.addEventListener("click", () => this.close());
+
+    this.refresh();
+  }
+
+  async refresh() {
+    this.notes = this.plugin.getSingleNotes();
+    this.renderList();
+  }
+
+  sortedNotes() {
+    const notes = this.notes.slice();
+    if (this.sort === "alpha") {
+      notes.sort((a, b) => a.path.localeCompare(b.path, "zh"));
+    } else if (this.sort === "alpha-desc") {
+      notes.sort((a, b) => b.path.localeCompare(a.path, "zh"));
+    }
+    return notes;
+  }
+
+  visibleNotes() {
+    const query = this.query.trim().toLowerCase();
+    if (!query) return this.sortedNotes();
+    return this.sortedNotes().filter((item) => item.path.toLowerCase().includes(query));
+  }
+
+  renderList() {
+    if (!this.listEl) return;
+    this.listEl.empty();
+
+    const items = this.visibleNotes();
+    if (!items.length) {
+      this.listEl.createEl("p", {
+        text: t("single.empty"),
+        cls: "folder-forge-hint",
+      });
+      return;
+    }
+
+    for (const item of items) {
+      const row = this.listEl.createDiv({ cls: "folder-forge-single-item" });
+      row.createEl("span", { text: item.path, cls: "folder-forge-single-path" });
+      if (item.exists) {
+        row.createEl("span", { text: t("single.exists"), cls: "folder-forge-single-badge" });
+      }
+      row.addEventListener("click", async () => {
+        await this.plugin.createSingleNote(item.path);
+        await this.refresh();
+      });
+    }
+  }
+
+  async createNext() {
+    const next = this.sortedNotes().find((item) => !item.exists);
+    if (!next) {
+      new Notice(t("single.allDone"));
+      return;
+    }
+
+    await this.plugin.createSingleNote(next.path);
+    await this.refresh();
+  }
+
+  onClose() {
+    this.contentEl.empty();
+  }
+}
+
+class ImportPreviewModal extends Modal {
+  constructor(app, summary, resolve) {
+    super(app);
+    this.summary = summary;
+    this.resolve = resolve;
+    this.done = false;
+  }
+
+  onOpen() {
+    const { contentEl } = this;
+    const summary = this.summary;
+
+    contentEl.createEl("h2", { text: t("package.previewTitle") });
+    contentEl.createEl("p", { text: summary.name });
+    contentEl.createEl("p", {
+      text: t("package.previewCounts", summary.templates, summary.attachments),
+      cls: "folder-forge-hint",
+    });
+
+    if (summary.missing.length) {
+      contentEl.createEl("p", {
+        text: t("package.previewMissing", summary.missing.length, summary.missing[0]),
+        cls: "folder-forge-hint",
+      });
+    }
+    if (summary.conflicts.length) {
+      contentEl.createEl("p", {
+        text: t("package.previewConflicts", summary.conflicts.length),
+        cls: "folder-forge-hint",
+      });
+    }
+
+    const row = contentEl.createDiv({ cls: "folder-forge-modal-buttons" });
+    const cancel = row.createEl("button", { text: t("dialog.cancel") });
+    cancel.addEventListener("click", () => this.finish(null));
+
+    const importOnly = row.createEl("button", { text: t("package.importOnly") });
+    importOnly.addEventListener("click", () => this.finish("import"));
+
+    const importUse = row.createEl("button", { text: t("package.importAndUse") });
+    importUse.addClass("mod-cta");
+    importUse.addEventListener("click", () => this.finish("import-load"));
+  }
+
+  finish(value) {
+    if (this.done) return;
+    this.done = true;
+    this.resolve(value);
+    this.close();
+  }
+
+  onClose() {
+    this.contentEl.empty();
+    if (!this.done) {
+      this.done = true;
+      this.resolve(null);
+    }
+  }
+}
+
+class ZipSuggestModal extends FuzzySuggestModal {
+  constructor(app, files, onChoose) {
+    super(app);
+    this.files = files;
+    this.onChoose = onChoose;
+    this.setPlaceholder(t("package.pickPackage"));
+  }
+
+  getItems() {
+    return this.files;
+  }
+
+  getItemText(file) {
+    return file.path;
+  }
+
+  onChooseItem(file) {
+    this.onChoose(file);
+  }
+}
+
 class FolderForgePlugin extends Plugin {
   async onload() {
     setLanguage(detectLanguage());
@@ -1822,6 +2456,12 @@ class FolderForgePlugin extends Plugin {
       id: "run-preset",
       name: t("command.preset"),
       callback: () => this.runFromPreset(),
+    });
+
+    this.addCommand({
+      id: "create-one",
+      name: t("command.one"),
+      callback: () => this.openSingleModal(),
     });
 
     this.addSettingTab(new FolderForgeSettingTab(this.app, this));
@@ -1848,17 +2488,29 @@ class FolderForgePlugin extends Plugin {
   }
 
   applyRibbon() {
-    const shouldShow = this.settings.showRibbon !== false;
+    const showBatch = this.settings.showRibbon !== false;
+    const showSingle = this.settings.showSingleRibbon !== false;
 
-    if (shouldShow && !this._ribbonEl) {
+    if (showBatch && !this._ribbonEl) {
       this._ribbonEl = this.addRibbonIcon(
         "folder-tree",
         t("ribbon"),
         () => this.runCreate()
       );
-    } else if (!shouldShow && this._ribbonEl) {
+    } else if (!showBatch && this._ribbonEl) {
       if (typeof this._ribbonEl.remove === "function") this._ribbonEl.remove();
       this._ribbonEl = null;
+    }
+
+    if (showSingle && !this._singleRibbonEl) {
+      this._singleRibbonEl = this.addRibbonIcon(
+        "file-plus",
+        t("ribbonSingle"),
+        () => this.openSingleModal()
+      );
+    } else if (!showSingle && this._singleRibbonEl) {
+      if (typeof this._singleRibbonEl.remove === "function") this._singleRibbonEl.remove();
+      this._singleRibbonEl = null;
     }
   }
 
@@ -2189,6 +2841,592 @@ class FolderForgePlugin extends Plugin {
   }
 
   /* ---------------- 入口 ---------------- */
+
+  /* ---------------- 单篇新建 ---------------- */
+
+  parseCurrentTree() {
+    const settings = buildRunSettings(this.settings, this.settings.presetConfig);
+    const mode = settings.createType;
+    const text = String(settings[MODE_KEYS[mode]] || "").trim();
+    if (!text) return null;
+
+    const parsed =
+      mode === "tree" || mode === "auto"
+        ? parseIndentedTree(text, mode)
+        : parseItemList(text, mode);
+    if (!parsed.root.children.size) return null;
+
+    annotateTree(parsed.root, 0);
+    return { settings, mode, parsed };
+  }
+
+  getSingleNotes() {
+    const data = this.parseCurrentTree();
+    if (!data) return [];
+
+    this._existingPaths = this.buildExistingIndex();
+    const base = normalizeVaultPath(data.settings.basePath);
+    const seen = new Set();
+    const notes = [];
+
+    for (const item of collectTreeNotes(data.parsed.root)) {
+      const key = item.path.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+
+      const fullPath = joinPath(base, item.path);
+      const entry = this.lookupEntry(fullPath);
+      notes.push({
+        path: item.path,
+        fullPath,
+        exists: entry instanceof TFile,
+      });
+    }
+
+    return notes;
+  }
+
+  openSingleModal() {
+    const notes = this.getSingleNotes();
+    if (!notes.length) {
+      new Notice(t("notice.singleEmpty", modeName(this.settings.createType)));
+      return;
+    }
+    new SingleNoteModal(this.app, this).open();
+  }
+
+  async openNoteFile(path) {
+    const entry = this.lookupEntry(path) || this.app.vault.getAbstractFileByPath(path);
+    if (!(entry instanceof TFile)) return;
+    const leaf = this.app.workspace.getLeaf(false);
+    await leaf.openFile(entry);
+  }
+
+  async createSingleNote(relativePath) {
+    if (this._running) return false;
+    this._running = true;
+
+    try {
+      const data = this.parseCurrentTree();
+      if (!data) {
+        new Notice(t("notice.noModeContent", modeName(this.settings.createType)));
+        return false;
+      }
+
+      const settings = data.settings;
+      const base = normalizeVaultPath(settings.basePath);
+
+      if (base.split("/").some((segment) => segment === "..")) {
+        new Notice(t("notice.baseDotDot"));
+        return false;
+      }
+      for (const segment of base.split("/")) {
+        if (!segment) continue;
+        const check = sanitizeName(segment);
+        if (!check.ok) {
+          new Notice(t("notice.baseBadSegment", segment, t("reason." + check.reason)));
+          return false;
+        }
+      }
+
+      const target = String(relativePath || "").toLowerCase();
+      const note = collectTreeNotes(data.parsed.root).find(
+        (item) => item.path.toLowerCase() === target
+      );
+      if (!note) {
+        new Notice(t("notice.singleMissing"));
+        return false;
+      }
+
+      this._existingPaths = this.buildExistingIndex();
+
+      const missingBase = this.findMissingBase(base);
+      if (missingBase === null) return false;
+
+      let baseDecision = settings.onMissingBase;
+      if (missingBase.length && baseDecision === "ask") {
+        baseDecision = await this.askCreateBase(missingBase[missingBase.length - 1]);
+      }
+      if (missingBase.length && baseDecision === "abort") {
+        new Notice(t("notice.cancelled"));
+        return false;
+      }
+
+      const templatesReady = await this.prepareTemplates(settings);
+      if (!templatesReady) return false;
+
+      for (const path of missingBase) {
+        try {
+          await this.app.vault.createFolder(path);
+        } catch (error) {
+          new Notice(t("notice.runFailed", error && error.message ? error.message : String(error)));
+          return false;
+        }
+      }
+
+      const createdFolders = [];
+      for (const folder of note.folders) {
+        const fullFolder = joinPath(base, folder.path);
+        const entry = this.lookupEntry(fullFolder);
+        if (!entry) {
+          try {
+            await this.app.vault.createFolder(fullFolder);
+            createdFolders.push({ node: folder.node, path: fullFolder });
+          } catch (error) {
+            new Notice(t("notice.runFailed", error && error.message ? error.message : String(error)));
+            return false;
+          }
+        } else if (!(entry instanceof TFolder)) {
+          new Notice(t("notice.baseOccupied", fullFolder));
+          return false;
+        }
+      }
+
+      const fullPath = joinPath(base, note.path);
+      const existing = this.lookupEntry(fullPath);
+
+      if (settings.folderIndexEnabled && settings.singleIndexEnabled) {
+        for (const folder of createdFolders) {
+          if (!indexScopeMatches(folder.node, settings)) continue;
+
+          const indexName = this.indexFileName(folder.node, settings);
+          const indexPath = joinPath(folder.path, indexName);
+          if (indexPath.toLowerCase() === fullPath.toLowerCase()) continue;
+
+          const indexEntry = this.lookupEntry(indexPath);
+          let action = "create";
+
+          if (indexEntry) {
+            if (settings.indexConflict === "skip") continue;
+            if (settings.indexConflict === "ask") {
+              const policy = await this.askConflicts([indexPath]);
+              if (policy === "abort") continue;
+              action = policy === "overwrite" ? "overwrite" : "skip";
+            } else {
+              action = "overwrite";
+            }
+          }
+          if (action === "skip") continue;
+
+          const indexNode = {
+            name: indexName,
+            kind: "file",
+            isIndex: true,
+            indexFor: folder.node.name,
+          };
+          const content = this.renderContent(indexNode, folder.path, indexPath, settings);
+
+          try {
+            if (action === "overwrite" && indexEntry instanceof TFile) {
+              await this.app.vault.process(indexEntry, () => content);
+            } else {
+              await this.app.vault.create(indexPath, content);
+            }
+          } catch (error) {
+            new Notice(t("notice.runFailed", error && error.message ? error.message : String(error)));
+          }
+        }
+      }
+
+      if (existing instanceof TFolder) {
+        new Notice(t("errors.fileOccupied", fullPath));
+        return false;
+      }
+
+      if (existing instanceof TFile) {
+        const choice = await new Promise((resolve) => {
+          new ExistingNoteModal(this.app, fullPath, resolve).open();
+        });
+        if (choice === "open") {
+          await this.openNoteFile(fullPath);
+          return true;
+        }
+        if (choice !== "overwrite") return false;
+      }
+
+      const content = this.renderContent(
+        note.node,
+        joinPath(base, note.parentPath),
+        fullPath,
+        settings
+      );
+
+      if (existing instanceof TFile) {
+        await this.app.vault.process(existing, () => content);
+      } else {
+        await this.app.vault.create(fullPath, content);
+      }
+
+      await this.openNoteFile(fullPath);
+      new Notice(t("notice.singleCreated", fullPath));
+      return true;
+    } catch (error) {
+      console.error("[folder-forge]", error);
+      new Notice(t("notice.runFailed", error && error.message ? error.message : String(error)));
+      return false;
+    } finally {
+      this._running = false;
+      this._template = null;
+      this._indexTemplate = null;
+      this._templateCache = null;
+    }
+  }
+
+  /* ---------------- 预设文件与打包 ---------------- */
+
+  async openPresetFile() {
+    const path = normalizeVaultPath(this.settings.presetPath);
+    if (!path) {
+      new Notice(t("notice.presetMissing", path));
+      return;
+    }
+    const entry = this.app.vault.getAbstractFileByPath(path);
+    if (!(entry instanceof TFile)) {
+      new Notice(t("notice.presetMissing", path));
+      return;
+    }
+    const leaf = this.app.workspace.getLeaf(false);
+    await leaf.openFile(entry);
+  }
+
+  packageExportDir() {
+    const base = normalizeVaultPath(this.settings.exportDir || "");
+    return base || joinPath(this.presetFolderPath(), "导出");
+  }
+
+  resolvePackageFile(target) {
+    const text = normalizeVaultPath(target || "");
+    if (!text) return null;
+
+    const exact = this.app.vault.getAbstractFileByPath(text);
+    if (exact instanceof TFile) return exact;
+
+    const lower = text.toLowerCase();
+    const name = lower.split("/").pop();
+    const candidates = this.app.vault
+      .getFiles()
+      .filter(
+        (file) => file.path.toLowerCase() === lower || file.name.toLowerCase() === name
+      );
+
+    return candidates.length === 1 ? candidates[0] : null;
+  }
+
+  async exportPresetPackage() {
+    const path = normalizeVaultPath(this.settings.presetPath);
+    if (!path) {
+      new Notice(t("notice.presetMissing", path));
+      return;
+    }
+    const presetFile = this.app.vault.getAbstractFileByPath(path);
+    if (!(presetFile instanceof TFile)) {
+      new Notice(t("notice.presetMissing", path));
+      return;
+    }
+
+    try {
+      const presetText = await this.app.vault.cachedRead(presetFile);
+      const parsed = parseFrontmatter(presetText);
+      const config = normalizePresetConfig(parsed.config);
+
+      const templatePaths = new Set();
+      if (config.template) templatePaths.add(config.template);
+      if (config.indexTemplate) templatePaths.add(config.indexTemplate);
+      for (const value of Object.values(config.templates || {})) templatePaths.add(value);
+
+      const missing = [];
+      const templates = [];
+      for (const templatePath of templatePaths) {
+        const file = this.resolvePackageFile(templatePath);
+        if (file instanceof TFile) templates.push(file);
+        else missing.push(templatePath);
+      }
+
+      const attachments = new Map();
+      for (const file of [presetFile, ...templates]) {
+        const text = await this.app.vault.cachedRead(file);
+        const { wiki, markdown } = collectEmbedTargets(text);
+        for (const target of [...wiki, ...markdown]) {
+          const resolved = this.resolvePackageFile(target);
+          if (!(resolved instanceof TFile)) {
+            missing.push(target);
+            continue;
+          }
+          if (resolved.extension === "md") continue;
+          attachments.set(resolved.path, resolved);
+        }
+      }
+
+      const baseName = (presetFile.basename || path.split("/").pop()).replace(/\.md$/i, "");
+      const manifest = {
+        format: "folder-forge-package",
+        version: 1,
+        createdAt: new Date().toISOString(),
+        preset: { name: baseName, originalPath: presetFile.path },
+        templates: templates.map((file) => file.path),
+        attachments: [...attachments.keys()],
+        missing: [...new Set(missing)],
+      };
+
+      const entries = [
+        { name: "manifest.json", data: encodeText(JSON.stringify(manifest, null, 2)) },
+        { name: "preset/" + baseName + ".md", data: encodeText(presetText) },
+      ];
+      for (const file of templates) {
+        entries.push({
+          name: "templates/" + file.path,
+          data: new Uint8Array(await this.app.vault.readBinary(file)),
+        });
+      }
+      for (const file of attachments.values()) {
+        entries.push({
+          name: "attachments/" + file.path,
+          data: new Uint8Array(await this.app.vault.readBinary(file)),
+        });
+      }
+
+      const zip = zipStore(entries);
+      const dir = this.packageExportDir();
+      const target = joinPath(dir, baseName + ".zip");
+
+      await this.ensureFolder(dir);
+
+      let overwrite = false;
+      const existing = this.app.vault.getAbstractFileByPath(target);
+      if (existing) {
+        let policy = this.settings.onFileConflict;
+        if (policy === "ask") policy = await this.askConflicts([target]);
+        if (policy === "abort") {
+          new Notice(t("notice.cancelled"));
+          return;
+        }
+        if (policy === "skip") {
+          new Notice(t("notice.packageSkipped", target));
+          return;
+        }
+        overwrite = true;
+      }
+
+      if (overwrite && existing instanceof TFile) {
+        await this.app.vault.modifyBinary(existing, zip.buffer);
+      } else {
+        await this.app.vault.createBinary(target, zip.buffer);
+      }
+
+      new Notice(
+        t(
+          "notice.packageExported",
+          target,
+          templates.length,
+          attachments.size,
+          missing.length
+        ),
+        8000
+      );
+    } catch (error) {
+      console.error("[folder-forge]", error);
+      new Notice(t("notice.packageFailed", error && error.message ? error.message : String(error)));
+    }
+  }
+
+  pickPackage() {
+    const files = this.app.vault.getFiles().filter((file) => file.extension === "zip");
+    if (!files.length) {
+      new Notice(t("notice.noPackages"));
+      return;
+    }
+    new ZipSuggestModal(this.app, files, (file) => this.importPresetPackage(file)).open();
+  }
+
+  async importPresetPackage(zipFile, choiceOverride) {
+    try {
+      const bytes = new Uint8Array(await this.app.vault.readBinary(zipFile));
+      const entries = zipRead(bytes);
+      const map = new Map(entries.map((entry) => [entry.name, entry]));
+
+      const manifestEntry = map.get("manifest.json");
+      if (!manifestEntry) throw new Error(t("package.badFormat"));
+      const manifest = JSON.parse(decodeText(manifestEntry.data));
+      if (manifest.format !== "folder-forge-package" || !manifest.preset) {
+        throw new Error(t("package.badFormat"));
+      }
+
+      const presetName = sanitizeName(
+        String(manifest.preset.name || "").replace(/\.md$/i, "")
+      );
+      if (!presetName.ok) throw new Error(t("package.badPreset"));
+
+      const restore = this.settings.packageRestore === "folder" ? "folder" : "original";
+      const packageBase = sanitizeName(
+        (zipFile.basename || zipFile.path.split("/").pop()).replace(/\.zip$/i, "")
+      );
+      if (!packageBase.ok) throw new Error(t("package.badFormat"));
+      const importDir = joinPath(
+        joinPath(this.presetFolderPath(), "导入"),
+        packageBase.name
+      );
+      const presetTarget = joinPath(this.presetFolderPath(), presetName.name + ".md");
+
+      const safeOriginal = (value) => {
+        const text = normalizeVaultPath(value);
+        if (!text || text.split("/").some((segment) => segment === "..")) return null;
+        return text;
+      };
+
+      const templatePaths = Array.isArray(manifest.templates) ? manifest.templates : [];
+      const attachmentPaths = Array.isArray(manifest.attachments) ? manifest.attachments : [];
+
+      const targetFor = (original) =>
+        restore === "folder" ? joinPath(importDir, original) : original;
+
+      const templateTargets = new Map();
+      for (const value of templatePaths) {
+        const original = safeOriginal(value);
+        if (original) templateTargets.set(original, targetFor(original));
+      }
+      const attachmentTargets = new Map();
+      for (const value of attachmentPaths) {
+        const original = safeOriginal(value);
+        if (original) attachmentTargets.set(original, targetFor(original));
+      }
+
+      const missing = Array.isArray(manifest.missing) ? manifest.missing.slice() : [];
+      const conflicts = [];
+      const allTargets = [
+        presetTarget,
+        ...templateTargets.values(),
+        ...attachmentTargets.values(),
+      ];
+      for (const target of allTargets) {
+        if (this.app.vault.getAbstractFileByPath(target)) conflicts.push(target);
+      }
+
+      const summary = {
+        name: zipFile.path,
+        templates: templatePaths.length,
+        attachments: attachmentPaths.length,
+        missing,
+        conflicts,
+      };
+
+      const choice =
+        choiceOverride ||
+        (await new Promise((resolve) => {
+          new ImportPreviewModal(this.app, summary, resolve).open();
+        }));
+      if (!choice) return;
+
+      let policy = "overwrite";
+      if (conflicts.length) {
+        policy = this.settings.onFileConflict;
+        if (policy === "ask") policy = await this.askConflicts(conflicts);
+        if (policy === "abort") {
+          new Notice(t("notice.cancelled"));
+          return;
+        }
+      }
+
+      const overwrite = policy === "overwrite";
+
+      let presetText = decodeText(map.get("preset/" + manifest.preset.name + ".md")?.data || encodeText(""));
+      if (!presetText.trim()) throw new Error(t("package.badFormat"));
+      if (restore === "folder") {
+        const parsedPreset = parseFrontmatter(presetText);
+        const config = parsedPreset.config;
+
+        const remap = (value) =>
+          typeof value === "string" && templateTargets.has(value)
+            ? templateTargets.get(value)
+            : value;
+
+        if (config.template) config.template = remap(config.template);
+        if (config.indexTemplate) config.indexTemplate = remap(config.indexTemplate);
+        if (config.templates && typeof config.templates === "object") {
+          for (const key of Object.keys(config.templates)) {
+            config.templates[key] = remap(config.templates[key]);
+          }
+        }
+
+        presetText = buildPresetText(serializeConfig(config), parsedPreset.body);
+      }
+
+      let written = 0;
+      let skipped = 0;
+      for (const [original, target] of templateTargets) {
+        const entry = map.get("templates/" + original);
+        if (!entry) {
+          missing.push(original);
+          continue;
+        }
+        let text = decodeText(entry.data);
+        if (restore === "folder") {
+          text = rewriteWikiTargets(text, Object.fromEntries(attachmentTargets));
+        }
+        const ok = await this.writePackageText(target, text, overwrite);
+        if (ok) written += 1;
+        else skipped += 1;
+      }
+
+      for (const [original, target] of attachmentTargets) {
+        const entry = map.get("attachments/" + original);
+        if (!entry) {
+          missing.push(original);
+          continue;
+        }
+        const ok = await this.writePackageBinary(target, entry.data, overwrite);
+        if (ok) written += 1;
+        else skipped += 1;
+      }
+
+      const presetWritten = await this.writePackageText(presetTarget, presetText, overwrite);
+      if (presetWritten) written += 1;
+      else skipped += 1;
+
+      new Notice(
+        t("notice.packageImported", written, skipped, missing.length),
+        8000
+      );
+
+      if (choice === "import-load" && presetWritten) {
+        await this.loadPreset(presetTarget);
+      }
+    } catch (error) {
+      console.error("[folder-forge]", error);
+      new Notice(t("notice.packageFailed", error && error.message ? error.message : String(error)));
+    }
+  }
+
+  async writePackageText(path, text, overwrite) {
+    await this.ensureFolder(parentOf(path));
+    const existing = this.app.vault.getAbstractFileByPath(path);
+    if (existing instanceof TFile) {
+      if (!overwrite) return false;
+      await this.app.vault.process(existing, () => text);
+      return true;
+    }
+    await this.app.vault.create(path, text);
+    return true;
+  }
+
+  async writePackageBinary(path, bytes, overwrite) {
+    await this.ensureFolder(parentOf(path));
+    const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+    const existing = this.app.vault.getAbstractFileByPath(path);
+
+    if (existing instanceof TFile) {
+      if (!overwrite) return false;
+      if (typeof this.app.vault.modifyBinary === "function") {
+        await this.app.vault.modifyBinary(existing, buffer);
+      } else {
+        await this.app.vault.delete(existing);
+        await this.app.vault.createBinary(path, buffer);
+      }
+      return true;
+    }
+
+    await this.app.vault.createBinary(path, buffer);
+    return true;
+  }
 
   async runCreate() {
     if (this._running) return;
@@ -2763,6 +4001,10 @@ class FolderForgeSettingTab extends PluginSettingTab {
       this.display();
     });
 
+    if (settings.presetPath) {
+      addPresetButton(t("settings.openPreset"), () => this.plugin.openPresetFile());
+    }
+
     if (this.plugin._presetToggle) {
       const usingPreset = this.plugin._presetToggle.using;
       addPresetButton(
@@ -2780,228 +4022,161 @@ class FolderForgeSettingTab extends PluginSettingTab {
       cls: "folder-forge-hint",
     });
 
+    const packageGroup = containerEl.createDiv({ cls: "folder-forge-group setting-item" });
+
+    const packageHeader = new Setting(packageGroup)
+      .setName(t("settings.packageSection"))
+      .addButton((button) => {
+        button.setButtonText(t("settings.package")).onClick(() =>
+          this.plugin.exportPresetPackage()
+        );
+      })
+      .addButton((button) => {
+        button.setButtonText(t("settings.importPackage")).onClick(() =>
+          this.plugin.pickPackage()
+        );
+      });
+    alignSettingRow(packageHeader.settingEl);
+
+    let exportDirInput = null;
+    const exportDirSetting = new Setting(packageGroup)
+      .setName(t("settings.exportDir"))
+      .setDesc(t("settings.exportDirDesc"))
+      .addText((text) => {
+        exportDirInput = text;
+        text
+          .setPlaceholder(t("settings.exportDirPlaceholder"))
+          .setValue(settings.exportDir || "")
+          .onChange(async (value) => {
+            settings.exportDir = value;
+            await this.plugin.saveSettings();
+          });
+        text.inputEl.addClass("folder-forge-path-input");
+      })
+      .addButton((button) => {
+        button.setButtonText(t("settings.chooseFolder")).onClick(() => {
+          new FolderSuggestModal(this.app, async (path) => {
+            settings.exportDir = path;
+            await this.plugin.saveSettings();
+            if (exportDirInput) exportDirInput.setValue(path);
+          }).open();
+        });
+      });
+    alignSettingRow(exportDirSetting.settingEl);
+
+    packageGroup.createEl("hr", { cls: "folder-forge-divider" });
+
+    const restoreSetting = new Setting(packageGroup)
+      .setName(t("settings.packageRestore"))
+      .setDesc(t("settings.packageRestoreDesc"))
+      .addDropdown((dropdown) => {
+        dropdown
+          .addOption("original", t("settings.restoreOriginal"))
+          .addOption("folder", t("settings.restoreFolder"))
+          .setValue(settings.packageRestore || "original")
+          .onChange(async (value) => {
+            settings.packageRestore = value;
+            await this.plugin.saveSettings();
+          });
+      });
+    alignSettingRow(restoreSetting.settingEl);
+
     /* 创建内容 */
     new Setting(containerEl).setName(t("settings.create")).setHeading();
 
-    new Setting(containerEl)
-      .setName(t("settings.mode"))
-      .setDesc(modeLabel(settings.createType))
-      .addDropdown((dropdown) => {
-        for (const key of MODE_ORDER) {
-          dropdown.addOption(key, modeLabel(key));
-        }
-        dropdown.setValue(settings.createType).onChange(async (value) => {
-          settings.createType = value;
-          await this.plugin.saveSettings();
-          this.display();
-        });
-      });
-
+    const structureGroup = containerEl.createDiv({ cls: "folder-forge-group setting-item" });
     const mode = settings.createType;
-    const structureSetting = new Setting(containerEl)
-      .setName(modeTitle(mode))
-      .setDesc(descriptionFragment(modeDesc(mode)))
-      .addTextArea((textArea) => {
-        textArea
-          .setPlaceholder(modeExample(mode))
-          .setValue(settings[MODE_KEYS[mode]] || "")
-          .onChange(async (value) => {
-            settings[MODE_KEYS[mode]] = value;
-            await this.plugin.saveSettings();
+    renderSettingRows(structureGroup, [
+      (parent) =>
+        new Setting(parent)
+          .setName(t("settings.mode"))
+          .setDesc(modeLabel(settings.createType))
+          .addDropdown((dropdown) => {
+            for (const key of MODE_ORDER) {
+              dropdown.addOption(key, modeLabel(key));
+            }
+            dropdown.setValue(settings.createType).onChange(async (value) => {
+              settings.createType = value;
+              await this.plugin.saveSettings();
+              this.display();
+            });
+          }),
+      (parent) => {
+        const structureSetting = new Setting(parent)
+          .setName(modeTitle(mode))
+          .setDesc(descriptionFragment(modeDesc(mode)))
+          .addTextArea((textArea) => {
+            textArea
+              .setPlaceholder(modeExample(mode))
+              .setValue(settings[MODE_KEYS[mode]] || "")
+              .onChange(async (value) => {
+                settings[MODE_KEYS[mode]] = value;
+                await this.plugin.saveSettings();
+              });
+            textArea.inputEl.addClass("folder-forge-textarea");
+            textArea.inputEl.addEventListener("keydown", (event) => {
+              if (event.key === "Tab") handleTabKey(textArea.inputEl, event);
+            });
           });
-        textArea.inputEl.addClass("folder-forge-textarea");
-        textArea.inputEl.addEventListener("keydown", (event) => {
-          if (event.key === "Tab") handleTabKey(textArea.inputEl, event);
-        });
-      });
-    structureSetting.settingEl.addClass("folder-forge-structure-setting");
+        structureSetting.settingEl.addClass("folder-forge-structure-setting");
+      },
+    ]);
 
-    /* 文件内容 */
+    /* 笔记内容 */
     new Setting(containerEl).setName(t("settings.fileContent")).setHeading();
 
-    new Setting(containerEl)
-      .setName(t("settings.contentSource"))
-      .setDesc(t("settings.contentSourceDesc"))
-      .addDropdown((dropdown) => {
-        dropdown
-          .addOption("blank", t("settings.blankFile"))
-          .addOption("text", t("settings.customText"))
-          .addOption("template", t("settings.templateFile"))
-          .addOption("multi", t("settings.multiTemplates"))
-          .setValue(settings.contentMode)
-          .onChange(async (value) => {
-            settings.contentMode = value;
-            await this.plugin.saveSettings();
-            this.display();
-          });
-      });
+    const contentRows = [];
 
-    if (settings.contentMode === "text") {
-      new Setting(containerEl)
-        .setName(t("settings.textContent"))
-        .setDesc(t("settings.textContentDesc"))
-        .addTextArea((textArea) => {
-          textArea
-            .setPlaceholder(t("settings.textContentPlaceholder"))
-            .setValue(settings.contentText)
-            .onChange(async (value) => {
-              settings.contentText = value;
-              await this.plugin.saveSettings();
-            });
-          textArea.inputEl.addClass("folder-forge-textarea-small");
-        });
-    }
-
-    if (settings.contentMode === "template") {
-      let templateInput = null;
-      new Setting(containerEl)
-        .setName(t("settings.templateFile"))
-        .setDesc(t("settings.templateDesc"))
-        .addText((text) => {
-          templateInput = text;
-          text
-            .setPlaceholder(t("settings.templatePlaceholder"))
-            .setValue(settings.templatePath)
-            .onChange(async (value) => {
-              settings.templatePath = value;
-              await this.plugin.saveSettings();
-            });
-          text.inputEl.addClass("folder-forge-path-input");
-        })
-        .addButton((button) => {
-          button.setButtonText(t("settings.choose")).onClick(() => {
-            new TemplateSuggestModal(this.app, async (path) => {
-              settings.templatePath = path;
-              await this.plugin.saveSettings();
-              if (templateInput) templateInput.setValue(path);
-            }).open();
-          });
-        })
-        .addButton((button) => {
-          button.setButtonText(t("settings.confirm")).onClick(() =>
-            this.verifyTemplate(settings.templatePath, t("labels.template"))
-          );
-        });
-    }
-
-    if (settings.contentMode !== "blank") {
-      new Setting(containerEl)
-        .setName(t("settings.replacePlaceholders"))
-        .setDesc(descriptionFragment(t("placeholderLines")))
-        .addToggle((toggle) => {
-          toggle.setValue(settings.replacePlaceholders).onChange(async (value) => {
-            settings.replacePlaceholders = value;
-            await this.plugin.saveSettings();
-          });
-        });
-    }
-
-    if (settings.contentMode === "multi") {
-      new Setting(containerEl)
-        .setName(t("settings.folderTemplates"))
-        .setDesc(this.plugin.describeFolderTemplates())
-        .addButton((button) => {
-          button.setButtonText(t("settings.edit")).onClick(async () => {
-            const rules = this.plugin.folderTemplateRules();
-            const next = await new Promise((resolve) => {
-              new FolderTemplatesModal(this.app, rules, resolve).open();
-            });
-            if (next === null) return;
-
-            settings.folderTemplates = templateRulesToMap(next);
-            await this.plugin.saveSettings();
-            this.display();
-          });
-        });
-    }
-
-    /* 文件夹索引 */
-    new Setting(containerEl).setName(t("settings.index")).setHeading();
-
-    new Setting(containerEl)
-      .setName(t("settings.indexEnable"))
-      .setDesc(t("settings.indexEnableDesc"))
-      .addToggle((toggle) => {
-        toggle.setValue(settings.folderIndexEnabled).onChange(async (value) => {
-          settings.folderIndexEnabled = value;
-          await this.plugin.saveSettings();
-          this.display();
-        });
-      });
-
-    if (settings.folderIndexEnabled) {
-      new Setting(containerEl).setName(t("settings.indexName")).addDropdown((dropdown) => {
-        dropdown
-          .addOption("same", t("settings.indexSame"))
-          .addOption("readme", "README.md")
-          .setValue(settings.folderIndexName)
-          .onChange(async (value) => {
-            settings.folderIndexName = value;
-            await this.plugin.saveSettings();
-          });
-      });
-
-      new Setting(containerEl)
-        .setName(t("settings.indexScope"))
-        .setDesc(t("settings.indexScopeDesc"))
-        .addDropdown((dropdown) => {
-          dropdown
-            .addOption("all", t("settings.scopeAll"))
-            .addOption("bottom", t("settings.scopeBottom"))
-            .addOption("top", t("settings.scopeTop"))
-            .setValue(settings.folderIndexScope)
-            .onChange(async (value) => {
-              settings.folderIndexScope = value;
-              await this.plugin.saveSettings();
-            });
-        });
-
-      new Setting(containerEl).setName(t("settings.indexContent")).setHeading();
-
-      new Setting(containerEl)
-        .setName(t("settings.indexSource"))
-        .setDesc(t("settings.indexSourceDesc"))
+    contentRows.push((parent) =>
+      new Setting(parent)
+        .setName(t("settings.contentSource"))
+        .setDesc(t("settings.contentSourceDesc"))
         .addDropdown((dropdown) => {
           dropdown
             .addOption("blank", t("settings.blankFile"))
             .addOption("text", t("settings.customText"))
             .addOption("template", t("settings.templateFile"))
-            .setValue(settings.indexContentMode)
+            .addOption("multi", t("settings.multiTemplates"))
+            .setValue(settings.contentMode)
             .onChange(async (value) => {
-              settings.indexContentMode = value;
+              settings.contentMode = value;
               await this.plugin.saveSettings();
               this.display();
             });
-        });
+        })
+    );
 
-      if (settings.indexContentMode === "text") {
-        new Setting(containerEl)
-          .setName(t("settings.indexText"))
-          .setDesc(t("settings.indexTextDesc"))
+    if (settings.contentMode === "text") {
+      contentRows.push((parent) =>
+        new Setting(parent)
+          .setName(t("settings.textContent"))
+          .setDesc(t("settings.textContentDesc"))
           .addTextArea((textArea) => {
             textArea
-              .setPlaceholder(t("settings.indexTextPlaceholder"))
-              .setValue(settings.indexContentText)
+              .setPlaceholder(t("settings.textContentPlaceholder"))
+              .setValue(settings.contentText)
               .onChange(async (value) => {
-                settings.indexContentText = value;
+                settings.contentText = value;
                 await this.plugin.saveSettings();
               });
             textArea.inputEl.addClass("folder-forge-textarea-small");
-          });
-      }
+          })
+      );
+    }
 
-      if (settings.indexContentMode === "template") {
-        let indexTemplateInput = null;
-        new Setting(containerEl)
-          .setName(t("settings.indexTemplate"))
-          .setDesc(t("settings.indexTemplateDesc"))
+    if (settings.contentMode === "template") {
+      contentRows.push((parent) => {
+        let templateInput = null;
+        new Setting(parent)
+          .setName(t("settings.templateFile"))
+          .setDesc(t("settings.templateDesc"))
           .addText((text) => {
-            indexTemplateInput = text;
+            templateInput = text;
             text
               .setPlaceholder(t("settings.templatePlaceholder"))
-              .setValue(settings.indexTemplatePath)
+              .setValue(settings.templatePath)
               .onChange(async (value) => {
-                settings.indexTemplatePath = value;
+                settings.templatePath = value;
                 await this.plugin.saveSettings();
               });
             text.inputEl.addClass("folder-forge-path-input");
@@ -3009,33 +4184,196 @@ class FolderForgeSettingTab extends PluginSettingTab {
           .addButton((button) => {
             button.setButtonText(t("settings.choose")).onClick(() => {
               new TemplateSuggestModal(this.app, async (path) => {
-                settings.indexTemplatePath = path;
+                settings.templatePath = path;
                 await this.plugin.saveSettings();
-                if (indexTemplateInput) indexTemplateInput.setValue(path);
+                if (templateInput) templateInput.setValue(path);
               }).open();
             });
           })
           .addButton((button) => {
             button.setButtonText(t("settings.confirm")).onClick(() =>
-              this.verifyTemplate(settings.indexTemplatePath, t("labels.indexTemplate"))
+              this.verifyTemplate(settings.templatePath, t("labels.template"))
             );
           });
-      }
+      });
+    }
 
-      if (settings.indexContentMode !== "blank") {
-        new Setting(containerEl)
+    if (settings.contentMode !== "blank") {
+      contentRows.push((parent) =>
+        new Setting(parent)
           .setName(t("settings.replacePlaceholders"))
           .setDesc(descriptionFragment(t("placeholderLines")))
           .addToggle((toggle) => {
-            toggle
-              .setValue(settings.indexReplacePlaceholders)
+            toggle.setValue(settings.replacePlaceholders).onChange(async (value) => {
+              settings.replacePlaceholders = value;
+              await this.plugin.saveSettings();
+            });
+          })
+      );
+    }
+
+    if (settings.contentMode === "multi") {
+      contentRows.push((parent) =>
+        new Setting(parent)
+          .setName(t("settings.folderTemplates"))
+          .setDesc(this.plugin.describeFolderTemplates())
+          .addButton((button) => {
+            button.setButtonText(t("settings.edit")).onClick(async () => {
+              const rules = this.plugin.folderTemplateRules();
+              const next = await new Promise((resolve) => {
+                new FolderTemplatesModal(this.app, rules, resolve).open();
+              });
+              if (next === null) return;
+
+              settings.folderTemplates = templateRulesToMap(next);
+              await this.plugin.saveSettings();
+              this.display();
+            });
+          })
+      );
+    }
+
+    const contentGroup = containerEl.createDiv({ cls: "folder-forge-group setting-item" });
+    renderSettingRows(contentGroup, contentRows);
+
+    /* 文件夹索引 */
+    new Setting(containerEl).setName(t("settings.index")).setHeading();
+
+    const indexRows = [];
+
+    indexRows.push((parent) =>
+      new Setting(parent)
+        .setName(t("settings.indexEnable"))
+        .setDesc(t("settings.indexEnableDesc"))
+        .addToggle((toggle) => {
+          toggle.setValue(settings.folderIndexEnabled).onChange(async (value) => {
+            settings.folderIndexEnabled = value;
+            await this.plugin.saveSettings();
+            this.display();
+          });
+        })
+    );
+
+    if (settings.folderIndexEnabled) {
+      indexRows.push((parent) =>
+        new Setting(parent).setName(t("settings.indexName")).addDropdown((dropdown) => {
+          dropdown
+            .addOption("same", t("settings.indexSame"))
+            .addOption("readme", "README.md")
+            .setValue(settings.folderIndexName)
+            .onChange(async (value) => {
+              settings.folderIndexName = value;
+              await this.plugin.saveSettings();
+            });
+        })
+      );
+
+      indexRows.push((parent) =>
+        new Setting(parent)
+          .setName(t("settings.indexScope"))
+          .setDesc(t("settings.indexScopeDesc"))
+          .addDropdown((dropdown) => {
+            dropdown
+              .addOption("all", t("settings.scopeAll"))
+              .addOption("bottom", t("settings.scopeBottom"))
+              .addOption("top", t("settings.scopeTop"))
+              .setValue(settings.folderIndexScope)
               .onChange(async (value) => {
-                settings.indexReplacePlaceholders = value;
+                settings.folderIndexScope = value;
                 await this.plugin.saveSettings();
               });
-          });
+          })
+      );
+
+      indexRows.push((parent) =>
+        new Setting(parent)
+          .setName(t("settings.indexSource"))
+          .setDesc(t("settings.indexSourceDesc"))
+          .addDropdown((dropdown) => {
+            dropdown
+              .addOption("blank", t("settings.blankFile"))
+              .addOption("text", t("settings.customText"))
+              .addOption("template", t("settings.templateFile"))
+              .setValue(settings.indexContentMode)
+              .onChange(async (value) => {
+                settings.indexContentMode = value;
+                await this.plugin.saveSettings();
+                this.display();
+              });
+          })
+      );
+
+      if (settings.indexContentMode === "text") {
+        indexRows.push((parent) =>
+          new Setting(parent)
+            .setName(t("settings.indexText"))
+            .setDesc(t("settings.indexTextDesc"))
+            .addTextArea((textArea) => {
+              textArea
+                .setPlaceholder(t("settings.indexTextPlaceholder"))
+                .setValue(settings.indexContentText)
+                .onChange(async (value) => {
+                  settings.indexContentText = value;
+                  await this.plugin.saveSettings();
+                });
+              textArea.inputEl.addClass("folder-forge-textarea-small");
+            })
+        );
+      }
+
+      if (settings.indexContentMode === "template") {
+        indexRows.push((parent) => {
+          let indexTemplateInput = null;
+          new Setting(parent)
+            .setName(t("settings.indexTemplate"))
+            .setDesc(t("settings.indexTemplateDesc"))
+            .addText((text) => {
+              indexTemplateInput = text;
+              text
+                .setPlaceholder(t("settings.templatePlaceholder"))
+                .setValue(settings.indexTemplatePath)
+                .onChange(async (value) => {
+                  settings.indexTemplatePath = value;
+                  await this.plugin.saveSettings();
+                });
+              text.inputEl.addClass("folder-forge-path-input");
+            })
+            .addButton((button) => {
+              button.setButtonText(t("settings.choose")).onClick(() => {
+                new TemplateSuggestModal(this.app, async (path) => {
+                  settings.indexTemplatePath = path;
+                  await this.plugin.saveSettings();
+                  if (indexTemplateInput) indexTemplateInput.setValue(path);
+                }).open();
+              });
+            })
+            .addButton((button) => {
+              button.setButtonText(t("settings.confirm")).onClick(() =>
+                this.verifyTemplate(settings.indexTemplatePath, t("labels.indexTemplate"))
+              );
+            });
+        });
+      }
+
+      if (settings.indexContentMode !== "blank") {
+        indexRows.push((parent) =>
+          new Setting(parent)
+            .setName(t("settings.replacePlaceholders"))
+            .setDesc(descriptionFragment(t("placeholderLines")))
+            .addToggle((toggle) => {
+              toggle
+                .setValue(settings.indexReplacePlaceholders)
+                .onChange(async (value) => {
+                  settings.indexReplacePlaceholders = value;
+                  await this.plugin.saveSettings();
+                });
+            })
+        );
       }
     }
+
+    const indexGroup = containerEl.createDiv({ cls: "folder-forge-group setting-item" });
+    renderSettingRows(indexGroup, indexRows);
 
     /* 日期与时间 */
     new Setting(containerEl).setName(t("settings.datetime")).setHeading();
@@ -3051,71 +4389,80 @@ class FolderForgeSettingTab extends PluginSettingTab {
     };
     let refreshSample = () => {};
 
-    new Setting(containerEl)
-      .setName(t("settings.dateOrder"))
-      .setDesc(t("settings.dateOrderDesc"))
-      .addDropdown((dropdown) => {
-        dropdown
-          .addOption("ymd", t("settings.orderYmd"))
-          .addOption("mdy", t("settings.orderMdy"))
-          .addOption("dmy", t("settings.orderDmy"))
-          .setValue(settings.dateOrder)
-          .onChange(async (value) => {
-            settings.dateOrder = value;
-            await this.plugin.saveSettings();
-            refreshSample();
-          });
-      });
+    const datetimeRows = [];
 
-    new Setting(containerEl)
-      .setName(t("settings.dateSep"))
-      .setDesc(t("settings.dateSepDesc"))
-      .addDropdown((dropdown) => {
-        dropdown
-          .addOption("-", t("settings.sepDash"))
-          .addOption("/", t("settings.sepSlash"))
-          .addOption(".", t("settings.sepDot"))
-          .addOption("space", t("settings.sepSpace"))
-          .addOption("zh", t("settings.sepZh"))
-          .setValue(settings.dateSeparator)
-          .onChange(async (value) => {
-            settings.dateSeparator = value;
-            await this.plugin.saveSettings();
-            refreshSample();
-          });
-      });
+    datetimeRows.push((parent) =>
+      new Setting(parent)
+        .setName(t("settings.dateOrder"))
+        .setDesc(t("settings.dateOrderDesc"))
+        .addDropdown((dropdown) => {
+          dropdown
+            .addOption("ymd", t("settings.orderYmd"))
+            .addOption("mdy", t("settings.orderMdy"))
+            .addOption("dmy", t("settings.orderDmy"))
+            .setValue(settings.dateOrder)
+            .onChange(async (value) => {
+              settings.dateOrder = value;
+              await this.plugin.saveSettings();
+              refreshSample();
+            });
+        })
+    );
 
-    new Setting(containerEl)
-      .setName(t("settings.monthStyle"))
-      .setDesc(t("settings.monthStyleDesc"))
-      .addDropdown((dropdown) => {
-        dropdown
-          .addOption("number", t("settings.monthNumber"))
-          .addOption("short", t("settings.monthShort"))
-          .addOption("long", t("settings.monthLong"))
-          .setValue(settings.monthStyle || "number")
-          .onChange(async (value) => {
-            settings.monthStyle = value;
-            await this.plugin.saveSettings();
-            refreshSample();
-          });
-      });
+    datetimeRows.push((parent) =>
+      new Setting(parent)
+        .setName(t("settings.dateSep"))
+        .setDesc(t("settings.dateSepDesc"))
+        .addDropdown((dropdown) => {
+          dropdown
+            .addOption("-", t("settings.sepDash"))
+            .addOption("/", t("settings.sepSlash"))
+            .addOption(".", t("settings.sepDot"))
+            .addOption("space", t("settings.sepSpace"))
+            .addOption("zh", t("settings.sepZh"))
+            .setValue(settings.dateSeparator)
+            .onChange(async (value) => {
+              settings.dateSeparator = value;
+              await this.plugin.saveSettings();
+              refreshSample();
+            });
+        })
+    );
 
-    new Setting(containerEl)
-      .setName(t("settings.includeTime"))
-      .setDesc(t("settings.includeTimeDesc"))
-      .addToggle((toggle) => {
-        toggle.setValue(settings.includeTime).onChange(async (value) => {
-          settings.includeTime = value;
-          await this.plugin.saveSettings();
-          this.display();
-        });
-      });
+    datetimeRows.push((parent) =>
+      new Setting(parent)
+        .setName(t("settings.monthStyle"))
+        .setDesc(t("settings.monthStyleDesc"))
+        .addDropdown((dropdown) => {
+          dropdown
+            .addOption("number", t("settings.monthNumber"))
+            .addOption("short", t("settings.monthShort"))
+            .addOption("long", t("settings.monthLong"))
+            .setValue(settings.monthStyle || "number")
+            .onChange(async (value) => {
+              settings.monthStyle = value;
+              await this.plugin.saveSettings();
+              refreshSample();
+            });
+        })
+    );
+
+    datetimeRows.push((parent) =>
+      new Setting(parent)
+        .setName(t("settings.includeTime"))
+        .setDesc(t("settings.includeTimeDesc"))
+        .addToggle((toggle) => {
+          toggle.setValue(settings.includeTime).onChange(async (value) => {
+            settings.includeTime = value;
+            await this.plugin.saveSettings();
+            this.display();
+          });
+        })
+    );
 
     if (settings.includeTime) {
-      new Setting(containerEl)
-        .setName(t("settings.timePrecision"))
-        .addDropdown((dropdown) => {
+      datetimeRows.push((parent) =>
+        new Setting(parent).setName(t("settings.timePrecision")).addDropdown((dropdown) => {
           dropdown
             .addOption("minute", t("settings.precisionMinute"))
             .addOption("second", t("settings.precisionSecond"))
@@ -3125,11 +4472,11 @@ class FolderForgeSettingTab extends PluginSettingTab {
               await this.plugin.saveSettings();
               refreshSample();
             });
-        });
+        })
+      );
 
-      new Setting(containerEl)
-        .setName(t("settings.timeSep"))
-        .addDropdown((dropdown) => {
+      datetimeRows.push((parent) =>
+        new Setting(parent).setName(t("settings.timeSep")).addDropdown((dropdown) => {
           dropdown
             .addOption(":", t("settings.timeSepColon"))
             .addOption(".", t("settings.timeSepDot"))
@@ -3139,71 +4486,127 @@ class FolderForgeSettingTab extends PluginSettingTab {
               await this.plugin.saveSettings();
               refreshSample();
             });
-        });
+        })
+      );
     }
 
-    const sampleSetting = new Setting(containerEl)
-      .setName(t("settings.sample"))
-      .setDesc(sampleText());
+    let sampleSetting = null;
+    datetimeRows.push((parent) => {
+      sampleSetting = new Setting(parent).setName(t("settings.sample")).setDesc(sampleText());
+    });
+
+    const datetimeGroup = containerEl.createDiv({ cls: "folder-forge-group setting-item" });
+    renderSettingRows(datetimeGroup, datetimeRows);
     refreshSample = () => sampleSetting.setDesc(sampleText());
 
-    /* 同名与目录 */
+    /* 冲突处理 */
     new Setting(containerEl).setName(t("settings.conflictSection")).setHeading();
 
-    new Setting(containerEl)
-      .setName(t("settings.conflictName"))
-      .setDesc(t("settings.conflictDesc"))
-      .addDropdown((dropdown) => {
-        dropdown
-          .addOption("ask", t("settings.ask"))
-          .addOption("skip", t("settings.skip"))
-          .addOption("overwrite", t("settings.overwrite"))
-          .addOption("abort", t("settings.abort"))
-          .setValue(settings.onFileConflict)
-          .onChange(async (value) => {
-            settings.onFileConflict = value;
-            await this.plugin.saveSettings();
-          });
-      });
+    const conflictGroup = containerEl.createDiv({ cls: "folder-forge-group setting-item" });
+    renderSettingRows(conflictGroup, [
+      (parent) =>
+        new Setting(parent)
+          .setName(t("settings.conflictName"))
+          .setDesc(t("settings.conflictDesc"))
+          .addDropdown((dropdown) => {
+            dropdown
+              .addOption("ask", t("settings.ask"))
+              .addOption("skip", t("settings.skip"))
+              .addOption("overwrite", t("settings.overwrite"))
+              .addOption("abort", t("settings.abort"))
+              .setValue(settings.onFileConflict)
+              .onChange(async (value) => {
+                settings.onFileConflict = value;
+                await this.plugin.saveSettings();
+              });
+          }),
+      (parent) =>
+        new Setting(parent)
+          .setName(t("settings.missingBase"))
+          .setDesc(t("settings.missingBaseDesc"))
+          .addDropdown((dropdown) => {
+            dropdown
+              .addOption("ask", t("settings.ask"))
+              .addOption("create", t("settings.createIt"))
+              .addOption("abort", t("settings.abort"))
+              .setValue(settings.onMissingBase)
+              .onChange(async (value) => {
+                settings.onMissingBase = value;
+                await this.plugin.saveSettings();
+              });
+          }),
+    ]);
 
-    new Setting(containerEl)
-      .setName(t("settings.missingBase"))
-      .setDesc(t("settings.missingBaseDesc"))
-      .addDropdown((dropdown) => {
-        dropdown
-          .addOption("ask", t("settings.ask"))
-          .addOption("create", t("settings.createIt"))
-          .addOption("abort", t("settings.abort"))
-          .setValue(settings.onMissingBase)
-          .onChange(async (value) => {
-            settings.onMissingBase = value;
-            await this.plugin.saveSettings();
-          });
-      });
+    /* 单篇新建 */
+    new Setting(containerEl).setName(t("settings.singleSection")).setHeading();
 
-    /* 操作 */
+    const singleGroup = containerEl.createDiv({ cls: "folder-forge-group setting-item" });
+    renderSettingRows(singleGroup, [
+      (parent) =>
+        new Setting(parent)
+          .setName(t("settings.showSingleRibbon"))
+          .setDesc(t("settings.showSingleRibbonDesc"))
+          .addToggle((toggle) => {
+            toggle.setValue(settings.showSingleRibbon !== false).onChange(async (value) => {
+              settings.showSingleRibbon = value;
+              await this.plugin.saveSettings();
+              this.plugin.applyRibbon();
+            });
+          }),
+      (parent) =>
+        new Setting(parent)
+          .setName(t("settings.singleIndex"))
+          .setDesc(t("settings.singleIndexDesc"))
+          .addToggle((toggle) => {
+            toggle.setValue(settings.singleIndexEnabled !== false).onChange(async (value) => {
+              settings.singleIndexEnabled = value;
+              await this.plugin.saveSettings();
+            });
+          }),
+      (parent) =>
+        new Setting(parent)
+          .setName(t("settings.indexConflict"))
+          .setDesc(t("settings.indexConflictDesc"))
+          .addDropdown((dropdown) => {
+            dropdown
+              .addOption("skip", t("settings.skip"))
+              .addOption("overwrite", t("settings.overwrite"))
+              .addOption("ask", t("settings.ask"))
+              .setValue(settings.indexConflict || "ask")
+              .onChange(async (value) => {
+                settings.indexConflict = value;
+                await this.plugin.saveSettings();
+              });
+          }),
+    ]);
+
+    /* 运行 */
     new Setting(containerEl).setName(t("settings.actions")).setHeading();
 
-    new Setting(containerEl)
-      .setName(t("settings.showRibbon"))
-      .setDesc(t("settings.showRibbonDesc"))
-      .addToggle((toggle) => {
-        toggle.setValue(settings.showRibbon !== false).onChange(async (value) => {
-          settings.showRibbon = value;
-          await this.plugin.saveSettings();
-          this.plugin.applyRibbon();
-        });
-      });
-
-    new Setting(containerEl)
-      .setName(t("settings.runNow"))
-      .setDesc(t("settings.runNowDesc"))
-      .addButton((button) => {
-        button
-          .setButtonText(t("settings.runButton"))
-          .setCta()
-          .onClick(() => this.plugin.runCreate());
-      });
+    const runGroup = containerEl.createDiv({ cls: "folder-forge-group setting-item" });
+    renderSettingRows(runGroup, [
+      (parent) =>
+        new Setting(parent)
+          .setName(t("settings.showRibbon"))
+          .setDesc(t("settings.showRibbonDesc"))
+          .addToggle((toggle) => {
+            toggle.setValue(settings.showRibbon !== false).onChange(async (value) => {
+              settings.showRibbon = value;
+              await this.plugin.saveSettings();
+              this.plugin.applyRibbon();
+            });
+          }),
+      (parent) =>
+        new Setting(parent)
+          .setName(t("settings.runNow"))
+          .setDesc(t("settings.runNowDesc"))
+          .addButton((button) => {
+            button
+              .setButtonText(t("settings.runButton"))
+              .setCta()
+              .onClick(() => this.plugin.runCreate());
+          }),
+    ]);
 
     if (scroller) {
       scroller.scrollTop = scrollTop;
@@ -3259,6 +4662,10 @@ module.exports.__internals = {
   normalizePresetConfig,
   buildRunSettings,
   matchTemplate,
+  zipStore,
+  zipRead,
+  collectEmbedTargets,
+  rewriteWikiTargets,
   setLanguage,
   detectLanguage,
   t,

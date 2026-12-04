@@ -36,6 +36,10 @@
     width: 100%;
     flex: 1 1 auto;
   }
+
+  .folder-forge-group .folder-forge-structure-setting {
+    grid-template-columns: 1fr;
+  }
 }
 
 .folder-forge-path-input {
@@ -115,7 +119,8 @@
 }
 
 .folder-forge-full-width .folder-forge-hint {
-  margin: 0 0 var(--size-4-2);
+  margin: 0;
+  padding: var(--size-4-2) 0;
 }
 
 .folder-forge-divider {
@@ -154,4 +159,98 @@
 .folder-forge-rule-input {
   flex: 1 1 160px;
   min-width: 120px;
+}
+
+.folder-forge-single-toolbar {
+  display: flex;
+  gap: var(--size-4-2);
+  margin: var(--size-4-2) 0;
+}
+
+.folder-forge-single-search {
+  flex: 1 1 auto;
+}
+
+.folder-forge-single-list {
+  max-height: 50vh;
+  overflow-y: auto;
+  margin: var(--size-4-2) 0;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+}
+
+.folder-forge-single-item {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+  padding: var(--size-4-2);
+  cursor: pointer;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.folder-forge-single-item:last-child {
+  border-bottom: none;
+}
+
+.folder-forge-single-item:hover {
+  background: var(--background-modifier-hover);
+}
+
+.folder-forge-single-badge {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  white-space: nowrap;
+}
+
+.folder-forge-group {
+  margin: var(--size-4-2) 0;
+}
+
+.folder-forge-group .setting-item-control > * {
+  max-width: 100%;
+}
+
+.folder-forge-group.setting-item {
+  display: block;
+  padding-bottom: 0;
+}
+
+.folder-forge-group .setting-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--size-4-2);
+  padding-top: var(--size-4-2);
+  padding-bottom: var(--size-4-2);
+  padding-left: 0;
+  padding-right: 0;
+  border-top: none;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.folder-forge-group .setting-item:first-of-type {
+  padding-top: 0;
+}
+
+.folder-forge-group .setting-item-info {
+  min-width: 0;
+}
+
+.folder-forge-group .setting-item-control {
+  justify-self: end;
+  margin-left: 0;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  row-gap: var(--size-4-2);
+}
+
+.folder-forge-group .folder-forge-structure-setting {
+  grid-template-columns: minmax(0, 30%) minmax(0, 70%);
+}
+
+.folder-forge-group > .folder-forge-divider {
+  margin: var(--size-4-2) 0;
 }

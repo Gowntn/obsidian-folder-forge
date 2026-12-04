@@ -13,6 +13,7 @@ Create folder trees and Markdown notes from an indented outline or a name list. 
 - Separate content for new notes and index notes: empty / custom text / template file / multiple templates
 - Per-folder templates with a visual editor
 - Structure presets stored as normal Markdown notes
+- Create notes one by one from the tree, without creating the whole tree at once
 - Placeholders for file names, folders, paths and date/time
 - Chinese and English UI, following Obsidian's language
 - Works on desktop and mobile
@@ -89,6 +90,34 @@ and the plugin creates `Journal/2026/January.md` and `Journal/2026/February.md`.
 
 Same-name conflicts, missing target folders and existing index notes are all reported in a summary notice at the end.
 
+## Create one note at a time
+
+Open **Create one note from the tree** from the command palette, or click the file-plus button in the sidebar. The dialog lists every note in the current tree:
+
+- Pick a note to create only that note, plus any missing folders on its path.
+- **Create next** creates the first note that does not exist yet.
+- Sort by tree order, A to Z, or Z to A; the dialog remembers your choice.
+- An existing note opens a dialog: open it or overwrite it.
+
+No default hotkey is assigned. You can bind one in **Settings → Hotkeys** for the command.
+
+## Package export and import
+
+In the preset section:
+
+- **Open preset** opens the selected preset note.
+- **Package** exports `预设名.zip` with the preset, every referenced template, and the attachments embedded in those templates.
+- **Import package** picks a zip from the vault and shows a preview with template/attachment counts, missing files, and conflicts.
+
+The zip stores files without compression and uses UTF-8 names. Zips created by other tools with compression are rejected.
+
+On import you can choose:
+
+- **Import only** writes the files.
+- **Import and load** writes the files and loads the preset.
+
+Files can be restored to their original paths (default) or into `导入/<package>/` with the preset's template paths rewritten. Existing files follow the same-name policy. Images and other non-markdown files are included; missing references are reported on both export and import.
+
 ## Settings
 
 | Setting | Description |
@@ -110,6 +139,13 @@ Same-name conflicts, missing target folders and existing index notes are all rep
 | Month style | Numbers (11) / short name (Nov) / full name (November) |
 | Time | Include or not, minutes or seconds, separator |
 | Show ribbon button | Show or hide the sidebar button |
+| Single-note button | Show or hide the single-note sidebar button |
+| Open preset | Open the selected preset note in Obsidian |
+| Package / Import package | Export the preset with its templates and attachments, or import such a package |
+| Package export location | Where exported zips go; empty means the 导出 folder inside the preset folder |
+| Import file location | Restore files to their original paths, or put them under 导入/<package> |
+| Index for new folders | When creating one note, also add indexes for folders created by that action |
+| When the index exists | Skip / overwrite / ask |
 
 ## Structure presets
 
@@ -242,6 +278,8 @@ The first version was based on the "auto generate folders" plugin by the Bilibil
 - 新建笔记和索引笔记的初始内容分开设置：空白 / 自定义文本 / 模板文件 / 多个模板
 - 按文件夹指定模板，可在设置页里可视化编辑
 - 结构预设，用普通 Markdown 笔记保存目录树和设置
+- 预设打包：导出预设、模板和模板引用的附件，也能导入
+- 单篇新建：按目录树一次只建一篇，不用整棵树一起建
 - 占位符：文件名、文件夹名、路径、日期时间
 - 界面中英文，跟随 Obsidian 语言
 - 桌面端和移动端都能用
@@ -293,6 +331,36 @@ BRAT：添加 `Gowntn/obsidian-folder-forge` 后启用。
 会生成 `日记/2026/一月.md`、`日记/2026/二月.md`。
 
 同名冲突、目标目录缺失、索引文件是否存在，最后都会汇总在一条通知里。
+
+### 单篇新建
+
+命令面板执行「**从目录树新建单篇笔记**」，或点左侧边栏的 file-plus 按钮。弹窗会列出当前目录树里的所有笔记：
+
+- 选中一篇，只创建它和它路径上缺的文件夹
+- 「建下一篇」按当前排序创建第一篇还不存在的笔记
+- 排序支持目录树顺序、首字母、首字母倒序，会记住上次选择
+- 笔记已存在时弹窗询问「打开」还是「覆盖」
+
+默认不绑定快捷键，可以在「设置 → 快捷键」里给这个命令设置。
+
+设置里可以开关单篇新建的侧边栏按钮，以及选择新建文件夹时是否补索引、索引已存在时跳过/覆盖/询问。
+
+### 预设打包与导入
+
+在设置页的预设区域：
+
+- 「打开预设」直接打开当前预设笔记
+- 「打包」导出 `预设名.zip`，包含预设、所有引用的模板，以及模板里引用的附件
+- 「导入包」从仓库里选一个 zip，先显示预览：模板数、附件数、缺失文件、冲突文件
+
+zip 只存储不压缩，文件名用 UTF-8；用普通压缩工具生成的 zip 会被拒绝。
+
+导入时可以选择：
+
+- 「仅导入」只写文件
+- 「导入并读取」写完并读取这个预设
+
+文件默认按原路径恢复，也可以选择统一放到 `导入/<包名>/` 并改写预设里的模板路径。同名文件走同名策略。图片等非 md 文件会一起打包；导出和导入时都会提示缺失的引用。
 
 ### 结构预设
 
